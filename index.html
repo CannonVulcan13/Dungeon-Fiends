@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Dungeon Fiends — Classic D&D Match-Chain RPG</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-obsidian: #0d0b14;
+    --bg-slate: #171424;
+    --bg-panel: #1f1a30;
+    --gold: #e6b85c;
+    --gold-dark: #8a6424;
+    --gold-glow: rgba(230, 184, 92, 0.35);
+    --green: #2ee67b;
+    --yellow: #ffd038;
+    --blue: #38c6ff;
+    --red: #ff4757;
+    --purple: #b85cff;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #271e42 0%, #120e1e 50%, #09070f 100%);
+    color: #f4efe6;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-fantasy {
+    font-family: 'Cinzel', Georgia, serif;
+  }
+
+  /* Ornate Gilded Borders */
+  .gold-frame {
+    border: 1.5px solid rgba(230, 184, 92, 0.55);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 232, 166, 0.25),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+      0 6px 20px rgba(0, 0, 0, 0.55);
+  }
+
+  .gold-btn {
+    background: linear-gradient(180deg, #f3cb72 0%, #c89437 55%, #996a1e 100%);
+    color: #1c1205;
+    border: 1px solid #ffe49e;
+    box-shadow: 0 3px 0 #5e3e0c, 0 6px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.55);
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .gold-btn:hover { filter: brightness(1.08); }
+  .gold-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #5e3e0c, 0 2px 6px rgba(0,0,0,0.5); }
+  .gold-btn:disabled {
+    background: linear-gradient(180deg, #4b4754 0%, #312e38 100%);
+    color: #8c8799;
+    border-color: #5b5666;
+    box-shadow: 0 2px 0 #1f1d24;
+    cursor: not-allowed;
+  }
+
+  /* Tile styling */
+  .tile-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.06), rgba(0,0,0,0.35));
+    border: 1px solid rgba(255,255,255,0.06);
+    touch-action: none;
+    transition: transform 0.12s cubic-bezier(0.2, 1.3, 0.4, 1), box-shadow 0.12s ease, opacity 0.15s ease;
+  }
+
+  .tile-inner {
+    width: 90%;
+    height: 90%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    position: relative;
+    pointer-events: none;
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+
+  .tile-cell.selected .tile-inner {
+    transform: scale(1.13);
+    filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,0.65));
+  }
+
+  .tile-cell.selected::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: 10px;
+    border: 2px solid rgba(255, 245, 200, 0.9);
+    pointer-events: none;
+  }
+
+  .tile-cell.bomb-pulse .tile-inner {
+    animation: bombPulse 1.1s ease-in-out infinite;
+  }
+
+  @keyframes bombPulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(255,230,130,0.5)); }
+    50% { transform: scale(1.09); filter: drop-shadow(0 0 12px rgba(255,230,130,0.95)); }
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.35); opacity: 0; }
+    70% { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .tile-spawn {
+    animation: popIn 0.22s ease-out;
+  }
+
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-5px, 3px); }
+    40% { transform: translate(5px, -3px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 2px); }
+  }
+  .shake {
+    animation: screenShake 0.28s ease-in-out;
+  }
+
+  @keyframes enemyHit {
+    0% { filter: brightness(2.6) saturate(0.2); transform: scale(0.92) translateX(6px); }
+    50% { filter: brightness(1.5); transform: scale(1.04) translateX(-4px); }
+    100% { filter: brightness(1); transform: scale(1) translateX(0); }
+  }
+  .enemy-hit {
+    animation: enemyHit 0.28s ease-out;
+  }
+
+  @keyframes floatDmg {
+    0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+    25% { transform: translate(-50%, -18px) scale(1.22); opacity: 1; }
+    100% { transform: translate(-50%, -56px) scale(0.95); opacity: 0; }
+  }
+  .float-dmg {
+    position: fixed;
+    pointer-events: none;
+    z-index: 60;
+    font-weight: 900;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.8);
+    animation: floatDmg 0.85s ease-out forwards;
+  }
+
+  @keyframes beamFly {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0.55); opacity: 0.15; }
+  }
+  .projectile {
+    position: fixed;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 55;
+    animation: beamFly 0.34s cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+  }
+
+  @keyframes enemyFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+  }
+  .enemy-idle {
+    animation: enemyFloat 2.8s ease-in-out infinite;
+  }
+
+  .party-ready {
+    box-shadow: 0 0 14px var(--c), inset 0 0 10px var(--c);
+    border-color: #fff3bf !important;
+    animation: readyGlow 1.3s ease-in-out infinite;
+  }
+  @keyframes readyGlow {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+
+  /* Ultimate Move Badge */
+  .ult-btn {
+    position: absolute;
+    top: -7px;
+    left: -4px;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe98a 0%, #f59e0b 100%);
+    color: #1f1302;
+    border: 1px solid #fff7c2;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+    cursor: pointer;
+    z-index: 15;
+    animation: ultPulse 1.4s ease-in-out infinite;
+    transition: transform 0.1s ease, opacity 0.2s ease;
+  }
+  .ult-btn:hover { transform: scale(1.12); }
+  .ult-btn.used {
+    background: #2b2636;
+    color: #7c758f;
+    border-color: #463e57;
+    box-shadow: none;
+    animation: none;
+    cursor: default;
+  }
+  @keyframes ultPulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(245,158,11,0.75); }
+    50% { box-shadow: 0 0 14px rgba(255,230,100,1); }
+  }
+
+  /* Capture Encounter Frame */
+  .capture-frame {
+    border: 2px solid #facc15 !important;
+    box-shadow:
+      0 0 18px rgba(192, 132, 252, 0.65),
+      inset 0 0 18px rgba(250, 204, 21, 0.25) !important;
+  }
+
+  /* Dramatic Ultimate Banner Overlay */
+  @keyframes ultBannerAnim {
+    0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+    18% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; }
+    80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.12); opacity: 0; }
+  }
+  .ult-banner-pop {
+    position: fixed;
+    left: 50%;
+    top: 42%;
+    z-index: 80;
+    pointer-events: none;
+    animation: ultBannerAnim 1.45s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+  }
+
+  /* Dex Silhouette */
+  .dex-silhouette {
+    filter: brightness(0) saturate(0) drop-shadow(0 0 4px rgba(168,85,247,0.45));
+    opacity: 0.7;
+  }
+
+  /* Custom scrollbar for modals */
+  .nice-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .nice-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.25); border-radius: 4px; }
+  .nice-scroll::-webkit-scrollbar-thumb { background: rgba(230,184,92,0.45); border-radius: 4px; }
+
+  /* Subtle dungeon stone texture overlay */
+  .stone-bg {
+    background-image:
+      radial-gradient(rgba(230,184,92,0.06) 1px, transparent 0),
+      radial-gradient(rgba(120,90,180,0.05) 1px, transparent 0);
+    background-size: 28px 28px;
+    background-position: 0 0, 14px 14px;
+  }
+
+  /* Responsive board sizing */
+  #board-wrap {
+    width: min(94vw, 430px, 50vh);
+    height: min(94vw, 430px, 50vh);
+  }
+  @media (min-height: 760px) {
+    #board-wrap {
+      width: min(94vw, 450px, 52vh);
+      height: min(94vw, 450px, 52vh);
+    }
+  }
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="theme-color" content="#120c18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dungeon Fiends">
+</head>
+<body class="stone-bg flex flex-col items-center justify-between h-full w-full overflow-hidden">
+
+  <!-- TOP HUD -->
+  <header class="w-full max-w-[520px] px-2.5 pt-2 pb-1 flex items-center justify-between gap-2 z-20">
+    <!-- Title + Stage -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-9 h-9 rounded-lg gold-frame bg-gradient-to-br from-[#2d1f4d] to-[#120c20] flex items-center justify-center shrink-0">
+        <svg viewBox="0 0 36 36" class="w-7 h-7">
+          <defs>
+            <radialGradient id="d20g" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#ffe799"/>
+              <stop offset="60%" stop-color="#c88d2c"/>
+              <stop offset="100%" stop-color="#6a3e0a"/>
+            </radialGradient>
+          </defs>
+          <polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" fill="url(#d20g)" stroke="#fff0b8" stroke-width="1.2"/>
+          <polygon points="18,8 26.5,22 9.5,22" fill="rgba(25,15,5,0.45)" stroke="#ffe799" stroke-width="0.9"/>
+          <text x="18" y="20" text-anchor="middle" fill="#fff7d6" font-size="8.5" font-weight="900" font-family="Cinzel, serif">20</text>
+        </svg>
+      </div>
+      <div class="min-w-0 leading-tight">
+        <div class="font-fantasy font-black text-[13px] sm:text-sm tracking-wider text-[#f7d47c] truncate">DUNGEON FIENDS</div>
+        <div id="hud-stage" class="text-[11px] font-semibold text-purple-200/90">Stage 1 • Wave 1/2</div>
+      </div>
+    </div>
+
+    <!-- Currency & Controls -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="px-2 py-1 rounded-md bg-black/45 border border-yellow-500/35 flex items-center gap-1 text-[11px] font-bold text-yellow-300" title="Gold">
+        <span>●</span><span id="hud-gold">0</span>
+      </div>
+      <div class="px-2 py-1 rounded-md bg-black/45 border border-cyan-400/35 flex items-center gap-1 text-[11px] font-bold text-cyan-300" title="Blue Meteormites">
+        <span>◆</span><span id="hud-meteor-blue">0</span>
+      </div>
+      <div class="px-2 py-1 rounded-md bg-black/45 border border-amber-400/35 flex items-center gap-1 text-[11px] font-bold text-amber-300" title="Keys">
+        <span>⚷</span><span id="hud-keys">0</span>
+      </div>
+      <button id="btn-mute" class="w-8 h-8 rounded-md gold-frame bg-[#1f1933] hover:bg-[#2c2447] flex items-center justify-center text-sm" title="Toggle Sound">🔊</button>
+      <button id="btn-menu" class="w-8 h-8 rounded-md gold-frame bg-[#1f1933] hover:bg-[#2c2447] flex items-center justify-center text-sm" title="Save & Menu">⚙️</button>
+    </div>
+  </header>
+
+  <!-- ENEMY ARENA -->
+  <section id="arena" class="w-full max-w-[520px] px-2.5 flex flex-col gap-1 z-10">
+    <!-- Capture Encounter Banner (shown on every 10th level or Test Capture) -->
+    <div id="capture-banner" class="hidden w-full py-0.5 px-3 rounded-full bg-gradient-to-r from-purple-900 via-amber-500 to-purple-900 text-[#1c1002] font-fantasy font-black text-[10px] sm:text-[11px] tracking-widest uppercase text-center shadow-lg border border-yellow-200/80">
+      ✦ CAPTURE ENCOUNTER — DEFEAT TO RECRUIT! ✦
+    </div>
+
+    <div id="arena-card" class="gold-frame rounded-xl bg-gradient-to-b from-[#231938]/95 via-[#181228]/95 to-[#120d1d]/95 p-2 flex items-center justify-between gap-2 relative overflow-hidden">
+      <!-- Left: Moves Counter -->
+      <div class="flex flex-col items-center justify-center px-2.5 py-1.5 rounded-lg bg-black/50 border border-[#e6b85c]/35 shrink-0 min-w-[54px] z-10">
+        <span class="text-[9px] uppercase tracking-widest text-[#e6b85c] font-bold">Moves</span>
+        <span id="hud-moves" class="font-fantasy font-black text-2xl text-white leading-none mt-0.5">20</span>
+        <span id="hud-combo" class="text-[9px] font-bold text-emerald-300 mt-0.5">x1.0</span>
+      </div>
+
+      <!-- Center: Enemy Portrait + HP -->
+      <div class="flex items-center gap-2.5 flex-1 min-w-0 z-10">
+        <div id="enemy-sprite" class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center enemy-idle cursor-pointer" title="Current D&D Monster"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-1">
+            <span id="enemy-name" class="font-fantasy font-bold text-xs sm:text-sm text-[#ffe3a3] truncate">Goblin Skirmisher</span>
+            <span id="enemy-tag" class="text-[9px] px-1.5 py-0.5 rounded bg-red-950/80 border border-red-500/40 text-red-200 font-bold uppercase shrink-0">Foe</span>
+          </div>
+          <!-- HP Bar -->
+          <div class="w-full h-3.5 rounded-full bg-black/70 border border-white/15 overflow-hidden mt-1 relative">
+            <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-300" style="width: 100%"></div>
+            <span id="enemy-hp-text" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold text-white drop-shadow">100 / 100</span>
+          </div>
+          <!-- Telegraph / Attack intent -->
+          <div class="flex items-center justify-between mt-1 text-[10px] text-purple-200/85">
+            <span id="enemy-intent">⏳ Drops Crates in <strong class="text-amber-300">3</strong> moves</span>
+            <span id="wave-pips" class="flex gap-1"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Chain Readout Banner -->
+    <div id="chain-banner" class="h-5 flex items-center justify-center text-[11px] font-extrabold tracking-wide text-amber-200 transition-opacity duration-150 opacity-0">
+      <span id="chain-text" class="px-3 py-0.5 rounded-full bg-black/65 border border-amber-400/45 shadow">Chain 0 • +0 DMG</span>
+    </div>
+  </section>
+
+  <!-- MATCH-CHAIN BOARD -->
+  <main class="flex-1 w-full flex items-center justify-center px-2 min-h-0">
+    <div id="board-wrap" class="relative gold-frame rounded-2xl bg-[#110d1b]/95 p-1.5 shadow-2xl">
+      <!-- Dynamic SVG Drag Line Layer -->
+      <svg id="drag-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20" style="overflow: visible;"></svg>
+      <!-- 7x7 Grid -->
+      <div id="board" class="grid grid-cols-7 grid-rows-7 gap-1 w-full h-full relative z-10"></div>
+    </div>
+  </main>
+
+  <!-- PLAYER PARTY BAR -->
+  <footer class="w-full max-w-[520px] px-2 pb-2 pt-1 z-20 flex flex-col gap-1.5">
+    <!-- 5 D&D Monster Portraits -->
+    <div id="party-bar" class="grid grid-cols-5 gap-1.5"></div>
+
+    <!-- Bottom Action Bar -->
+    <div class="grid grid-cols-4 gap-1.5">
+      <button id="btn-party" class="py-1.5 px-1.5 rounded-lg gold-frame bg-gradient-to-b from-[#2a2146] to-[#1a142d] hover:from-[#382b5c] text-[10px] sm:text-[11px] font-fantasy font-bold text-[#f7d889] tracking-wide">
+        ⚔ PARTY
+      </button>
+      <button id="btn-dex" class="py-1.5 px-1.5 rounded-lg gold-frame bg-gradient-to-b from-[#2a2146] to-[#1a142d] hover:from-[#382b5c] text-[10px] sm:text-[11px] font-fantasy font-bold text-[#f7d889] tracking-wide">
+        📖 DEX
+      </button>
+      <button id="btn-map" class="py-1.5 px-1.5 rounded-lg gold-frame bg-gradient-to-b from-[#2a2146] to-[#1a142d] hover:from-[#382b5c] text-[10px] sm:text-[11px] font-fantasy font-bold text-[#f7d889] tracking-wide">
+        🗺 MAP
+      </button>
+      <button id="btn-save-quick" class="py-1.5 px-1.5 rounded-lg gold-frame bg-gradient-to-b from-[#1f3b32] to-[#12241e] hover:from-[#295043] text-[10px] sm:text-[11px] font-bold text-emerald-200 tracking-wide">
+        💾 SAVE
+      </button>
+    </div>
+  </footer>
+
+  <!-- MODAL OVERLAY -->
+  <div id="modal-overlay" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+    <div id="modal-card" class="gold-frame rounded-2xl bg-gradient-to-b from-[#231c38] to-[#120e1e] w-full max-w-[440px] max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-[#e6b85c]/30 flex items-center justify-between bg-black/25">
+        <h2 id="modal-title" class="font-fantasy font-black text-base text-[#f7d47c] tracking-wider">Title</h2>
+        <button id="modal-close" class="w-7 h-7 rounded-md bg-white/10 hover:bg-white/20 text-white font-bold text-sm flex items-center justify-center">✕</button>
+      </div>
+      <div id="modal-body" class="p-4 overflow-y-auto nice-scroll text-sm text-gray-100"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/90 border border-[#e6b85c]/60 text-[#ffe3a3] text-xs font-bold shadow-xl z-70 pointer-events-none opacity-0 transition-opacity duration-200"></div>
+
+<script>
+/* =========================================================================
+   DUNGEON FIENDS — Classic D&D Match-Chain RPG (Single-File Engine)
+   Inspired by Best Fiends. Built with automatic localStorage + Base64 Save.
+   ========================================================================= */
+
+const GRID_SIZE = 7;
+const SAVE_KEY = 'dungeon_fiends_save_v1';
+
+const COLORS = {
+  green:  { name: 'Acid',    hex: '#2ee67b', dark: '#0e6d36', light: '#a6ffcb' },
+  yellow: { name: 'Gold',    hex: '#ffd038', dark: '#8c6205', light: '#fff0a6' },
+  blue:   { name: 'Psionic', hex: '#38c6ff', dark: '#095985', light: '#b5ecff' },
+  red:    { name: 'Fury',    hex: '#ff4757', dark: '#820f1e', light: '#ffb3ba' },
+  purple: { name: 'Shadow',  hex: '#b85cff', dark: '#54128a', light: '#e4c2ff' },
+};
+const COLOR_KEYS = Object.keys(COLORS);
+
+/* =========================================================================
+   1. HIGH-DETAIL INLINE SVG ARTWORK (Party Monsters, Enemies, Tiles, Items)
+   ========================================================================= */
+
+const SVG_ART = {
+  // --- ELEMENTAL TILES ---
+  tile_green: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <defs>
+        <radialGradient id="tg" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#a8ffd0"/><stop offset="45%" stop-color="#2ee67b"/><stop offset="100%" stop-color="#0b6630"/>
+        </radialGradient>
+      </defs>
+      <rect x="6" y="6" width="52" height="52" rx="14" fill="url(#tg)" stroke="#baffd9" stroke-width="2"/>
+      <!-- Gelatinous cube inner swirl & skull -->
+      <rect x="14" y="14" width="36" height="36" rx="8" fill="rgba(5,50,25,0.28)" stroke="rgba(220,255,235,0.55)" stroke-width="1.5"/>
+      <circle cx="24" cy="24" r="3.5" fill="#d9ffea" opacity="0.8"/>
+      <circle cx="42" cy="21" r="2.2" fill="#d9ffea" opacity="0.7"/>
+      <path d="M24 38c0-5 3.6-9 8-9s8 4 8 9c0 2.2-1 4-2.5 5v2.5h-11V43c-1.5-1-2.5-2.8-2.5-5z" fill="#e6fff0" opacity="0.88"/>
+      <circle cx="29" cy="37" r="2" fill="#0d5429"/><circle cx="35" cy="37" r="2" fill="#0d5429"/>
+      <path d="M29 43h6" stroke="#0d5429" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+
+  tile_yellow: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <defs>
+        <radialGradient id="ty" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#fff4b3"/><stop offset="50%" stop-color="#ffd038"/><stop offset="100%" stop-color="#8f5d00"/>
+        </radialGradient>
+      </defs>
+      <polygon points="32,4 58,20 58,44 32,60 6,44 6,20" fill="url(#ty)" stroke="#fff4b8" stroke-width="2"/>
+      <!-- Mimic Gold Crown / Teeth emblem -->
+      <path d="M18 39V24l7 7 7-10 7 10 7-7v15z" fill="#fff8cc" stroke="#7a4c00" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="18" y="39" width="28" height="6" rx="2" fill="#7a4c00"/>
+      <circle cx="32" cy="42" r="2" fill="#ffe47a"/>
+    </svg>`,
+
+  tile_blue: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <defs>
+        <radialGradient id="tb" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#ccf4ff"/><stop offset="48%" stop-color="#38c6ff"/><stop offset="100%" stop-color="#074d7a"/>
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="26" fill="url(#tb)" stroke="#c7f2ff" stroke-width="2"/>
+      <!-- Psionic Mind Flayer Eye & Tentacles -->
+      <ellipse cx="32" cy="26" rx="14" ry="8" fill="#e6f9ff" stroke="#084166" stroke-width="1.8"/>
+      <circle cx="32" cy="26" r="4.5" fill="#0d5f94"/>
+      <circle cx="32" cy="26" r="2" fill="#041c2e"/>
+      <path d="M22 36c-2 6 0 11 2 14M28 36c-1 7 1 11 2 15M36 36c1 7-1 11-2 15M42 36c2 6 0 11-2 14" stroke="#e6f9ff" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    </svg>`,
+
+  tile_red: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <defs>
+        <radialGradient id="tr" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#ffc2c7"/><stop offset="45%" stop-color="#ff4757"/><stop offset="100%" stop-color="#750a18"/>
+        </radialGradient>
+      </defs>
+      <polygon points="32,5 57,32 32,59 7,32" fill="url(#tr)" stroke="#ffd4d8" stroke-width="2"/>
+      <!-- Beholder Central Eye -->
+      <circle cx="32" cy="32" r="12" fill="#fff0f1" stroke="#660814" stroke-width="2"/>
+      <circle cx="32" cy="32" r="6" fill="#ff2e43"/>
+      <ellipse cx="32" cy="32" rx="2.2" ry="5.5" fill="#1a0205"/>
+      <circle cx="29" cy="28" r="2" fill="#ffffff"/>
+    </svg>`,
+
+  tile_purple: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <defs>
+        <radialGradient id="tp" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#ebd1ff"/><stop offset="48%" stop-color="#b85cff"/><stop offset="100%" stop-color="#480c7d"/>
+        </radialGradient>
+      </defs>
+      <path d="M32 5 L41 21 L59 23 L46 36 L49 54 L32 45 L15 54 L18 36 L5 23 L23 21 Z" fill="url(#tp)" stroke="#f0d9ff" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Shadow Crescent -->
+      <path d="M36 20a11 11 0 1 0 4 19a9 9 0 1 1-4-19z" fill="#fff2ff"/>
+    </svg>`,
+
+  // --- PLAYER PARTY MONSTERS (High Detail) ---
+  monster_cube: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <defs>
+        <linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#8affb8" stop-opacity="0.92"/>
+          <stop offset="55%" stop-color="#22cf69" stop-opacity="0.88"/>
+          <stop offset="100%" stop-color="#0b6e35" stop-opacity="0.95"/>
+        </linearGradient>
+      </defs>
+      <!-- Top face -->
+      <polygon points="14,22 40,10 66,22 40,34" fill="#a8ffd0" stroke="#eafff3" stroke-width="1.5"/>
+      <!-- Left face -->
+      <polygon points="14,22 40,34 40,68 14,56" fill="url(#cg1)" stroke="#baffd9" stroke-width="1.5"/>
+      <!-- Right face -->
+      <polygon points="40,34 66,22 66,56 40,68" fill="#189e4f" stroke="#85ffb8" stroke-width="1.5"/>
+      <!-- Floating skull & dagger inside -->
+      <circle cx="34" cy="44" r="6" fill="#ecfff4" opacity="0.85"/>
+      <circle cx="32" cy="43" r="1.4" fill="#0b4f27"/><circle cx="36" cy="43" r="1.4" fill="#0b4f27"/>
+      <path d="M48 40l10 14M56 38l-6 6" stroke="#dfe8e3" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Acid bubbles -->
+      <circle cx="24" cy="34" r="3" fill="#e6fff0" opacity="0.75"/>
+      <circle cx="54" cy="32" r="2.5" fill="#e6fff0" opacity="0.7"/>
+      <circle cx="22" cy="52" r="2" fill="#e6fff0" opacity="0.65"/>
+    </svg>`,
+
+  monster_mimic: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <!-- Chest Body -->
+      <rect x="12" y="38" width="56" height="30" rx="5" fill="#7c471b" stroke="#e6b85c" stroke-width="2.5"/>
+      <!-- Chest Lid (Open!) -->
+      <path d="M12 36 Q40 8 68 36 Z" fill="#9c5b24" stroke="#e6b85c" stroke-width="2.5"/>
+      <!-- Dark Maw -->
+      <path d="M15 37 Q40 20 65 37 L65 44 Q40 50 15 44 Z" fill="#2b0a14"/>
+      <!-- Sharp Teeth Top & Bottom -->
+      <path d="M18 36l4 6 4-6 4 7 4-7 4 7 4-7 4 7 4-7 4 6 4-6" fill="#fff7d6" stroke="#d1c294" stroke-width="0.8"/>
+      <path d="M20 44l4-5 4 5 4-6 4 6 4-6 4 6 4-5 4 5" fill="#fff7d6" stroke="#d1c294" stroke-width="0.8"/>
+      <!-- Long Purple Tongue -->
+      <path d="M36 42 Q44 58 34 68 Q46 70 50 56 Q48 46 42 41 Z" fill="#e0437c" stroke="#ff8cb8" stroke-width="1.2"/>
+      <!-- Glowing Yellow Eyes on Lid -->
+      <circle cx="28" cy="27" r="3.5" fill="#ffe600" stroke="#3b2004" stroke-width="1"/>
+      <circle cx="52" cy="27" r="3.5" fill="#ffe600" stroke="#3b2004" stroke-width="1"/>
+      <circle cx="28" cy="27" r="1.2" fill="#1a0d00"/><circle cx="52" cy="27" r="1.2" fill="#1a0d00"/>
+      <!-- Gold trim -->
+      <rect x="36" y="42" width="8" height="10" rx="2" fill="#ffd25a" stroke="#7a4c00" stroke-width="1.2"/>
+    </svg>`,
+
+  monster_mindflayer: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <!-- High Collar Cloak -->
+      <path d="M16 74 L24 44 L40 36 L56 44 L64 74 Z" fill="#2c164a" stroke="#8b5cf6" stroke-width="2"/>
+      <path d="M20 42 L12 24 L28 32 Z" fill="#462078" stroke="#c084fc" stroke-width="1.5"/>
+      <path d="M60 42 L68 24 L52 32 Z" fill="#462078" stroke="#c084fc" stroke-width="1.5"/>
+      <!-- Bulbous Illithid Head -->
+      <ellipse cx="40" cy="26" rx="16" ry="18" fill="#8b6ec7" stroke="#e2d4ff" stroke-width="1.6"/>
+      <ellipse cx="35" cy="18" rx="6" ry="4" fill="#c4b5fd" opacity="0.5"/>
+      <!-- Glowing Psionic Eyes -->
+      <ellipse cx="33" cy="28" rx="4" ry="2.6" fill="#7df9ff" stroke="#1e1b4b" stroke-width="1"/>
+      <ellipse cx="47" cy="28" rx="4" ry="2.6" fill="#7df9ff" stroke="#1e1b4b" stroke-width="1"/>
+      <!-- Four Writhing Tentacles -->
+      <path d="M31 36 C25 46, 20 56, 26 64" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M37 38 C34 50, 32 60, 36 69" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M43 38 C46 50, 48 60, 44 69" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M49 36 C55 46, 60 56, 54 64" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <!-- Psionic Halo -->
+      <circle cx="40" cy="26" r="24" fill="none" stroke="#38c6ff" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.8"/>
+    </svg>`,
+
+  monster_beholder: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <!-- Eye Stalks -->
+      <path d="M22 26 Q14 14 10 18" stroke="#c0283d" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="10" cy="18" r="4.5" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="10" cy="18" r="2" fill="#ffae00"/>
+      <path d="M30 18 Q26 6 24 8" stroke="#c0283d" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="8" r="4" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="24" cy="8" r="1.8" fill="#38c6ff"/>
+      <path d="M50 18 Q54 6 56 8" stroke="#c0283d" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="56" cy="8" r="4" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="56" cy="8" r="1.8" fill="#2ee67b"/>
+      <path d="M58 26 Q66 14 70 18" stroke="#c0283d" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="70" cy="18" r="4.5" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="70" cy="18" r="2" fill="#d946ef"/>
+      <path d="M62 40 Q74 36 72 44" stroke="#c0283d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <circle cx="72" cy="44" r="3.8" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="72" cy="44" r="1.6" fill="#ff4757"/>
+      <path d="M18 40 Q6 36 8 44" stroke="#c0283d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <circle cx="8" cy="44" r="3.8" fill="#fff0f3" stroke="#750a18" stroke-width="1.2"/><circle cx="8" cy="44" r="1.6" fill="#ffd038"/>
+      <!-- Main Body -->
+      <defs>
+        <radialGradient id="bhg" cx="38%" cy="32%" r="70%">
+          <stop offset="0%" stop-color="#ff6b7a"/><stop offset="55%" stop-color="#b81d32"/><stop offset="100%" stop-color="#570813"/>
+        </radialGradient>
+      </defs>
+      <circle cx="40" cy="42" r="24" fill="url(#bhg)" stroke="#ff99a4" stroke-width="1.8"/>
+      <!-- Huge Central Eye -->
+      <circle cx="40" cy="36" r="11" fill="#fff5f6" stroke="#4f0510" stroke-width="2"/>
+      <circle cx="40" cy="36" r="6" fill="#ff9f1a"/>
+      <ellipse cx="40" cy="36" rx="2.2" ry="5.5" fill="#1a0205"/>
+      <circle cx="37" cy="33" r="2.2" fill="#ffffff"/>
+      <!-- Toothy Grin -->
+      <path d="M24 51 Q40 66 56 51 Q40 58 24 51 Z" fill="#2b040a"/>
+      <path d="M27 52l3 5 3-4 3 6 4-5 4 5 3-6 3 4 3-5" fill="#fff7e6"/>
+    </svg>`,
+
+  monster_displacer: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <!-- Shadow Aura -->
+      <ellipse cx="40" cy="42" rx="30" ry="26" fill="rgba(168,85,247,0.22)"/>
+      <!-- Two Displacer Tentacles with spiked pads -->
+      <path d="M24 44 C10 34, 8 18, 18 14" stroke="#3b0764" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M24 44 C10 34, 8 18, 18 14" stroke="#c084fc" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <ellipse cx="18" cy="14" rx="6" ry="4" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.2"/>
+      <path d="M56 44 C70 34, 72 18, 62 14" stroke="#3b0764" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M56 44 C70 34, 72 18, 62 14" stroke="#c084fc" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <ellipse cx="62" cy="14" rx="6" ry="4" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.2"/>
+      <!-- Panther Head -->
+      <path d="M24 32 L28 18 L36 28 L44 28 L52 18 L56 32 L58 48 L40 62 L22 48 Z" fill="#1e1033" stroke="#b85cff" stroke-width="2"/>
+      <!-- Glowing Green Eyes -->
+      <polygon points="28,40 36,38 35,44" fill="#4ade80"/>
+      <polygon points="52,40 44,38 45,44" fill="#4ade80"/>
+      <!-- Fangs -->
+      <path d="M32 52 L34 57 L36 52 M44 52 L46 57 L48 52" fill="#ffffff"/>
+    </svg>`,
+
+  // --- ENEMY MONSTERS ---
+  enemy_goblin: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M18 32 L4 22 L16 44 Z" fill="#5b9c38" stroke="#1f3b11" stroke-width="1.8"/>
+      <path d="M62 32 L76 22 L64 44 Z" fill="#5b9c38" stroke="#1f3b11" stroke-width="1.8"/>
+      <ellipse cx="40" cy="40" rx="22" ry="20" fill="#6ab543" stroke="#a6eb7a" stroke-width="1.5"/>
+      <circle cx="31" cy="36" r="5" fill="#ffe600" stroke="#1f3b11" stroke-width="1.2"/>
+      <circle cx="49" cy="36" r="5" fill="#ffe600" stroke="#1f3b11" stroke-width="1.2"/>
+      <circle cx="32" cy="36" r="2" fill="#111"/><circle cx="48" cy="36" r="2" fill="#111"/>
+      <path d="M27 50 Q40 58 53 50" stroke="#1c2e11" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M31 51 L33 56 L35 52 M45 52 L47 56 L49 51" fill="#fff"/>
+      <path d="M26 24 L40 12 L54 24" fill="#574b42" stroke="#c7b8ab" stroke-width="1.5"/>
+    </svg>`,
+
+  enemy_skeleton: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M22 36c0-14 8-24 18-24s18 10 18 24c0 9-4 16-9 20v10H31V56c-5-4-9-11-9-20z" fill="#e8e2d5" stroke="#7d7463" stroke-width="2"/>
+      <ellipse cx="32" cy="37" rx="6" ry="7" fill="#1c1917"/>
+      <ellipse cx="48" cy="37" rx="6" ry="7" fill="#1c1917"/>
+      <circle cx="32" cy="37" r="2" fill="#ff4757"/><circle cx="48" cy="37" r="2" fill="#ff4757"/>
+      <polygon points="40,44 37,51 43,51" fill="#1c1917"/>
+      <path d="M34 57v8M40 57v8M46 57v8" stroke="#7d7463" stroke-width="2"/>
+      <path d="M12 68 L26 54" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+      <path d="M68 68 L54 54" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+    </svg>`,
+
+  enemy_owlbear: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <circle cx="40" cy="44" r="27" fill="#6b4423" stroke="#d4a373" stroke-width="2"/>
+      <path d="M16 26 L26 12 L34 26 M64 26 L54 12 L46 26" fill="#8d5b32" stroke="#d4a373" stroke-width="1.5"/>
+      <ellipse cx="30" cy="38" rx="9" ry="7" fill="#d9c2a3"/>
+      <ellipse cx="50" cy="38" rx="9" ry="7" fill="#d9c2a3"/>
+      <circle cx="30" cy="38" r="3.5" fill="#ff8c00"/><circle cx="50" cy="38" r="3.5" fill="#ff8c00"/>
+      <circle cx="30" cy="38" r="1.5" fill="#000"/><circle cx="50" cy="38" r="1.5" fill="#000"/>
+      <polygon points="40,40 31,52 40,60 49,52" fill="#f5b041" stroke="#5c3a00" stroke-width="1.8"/>
+    </svg>`,
+
+  enemy_lich: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M14 74 L24 28 L40 16 L56 28 L66 74 Z" fill="#1b1433" stroke="#38bdf8" stroke-width="2"/>
+      <!-- Crown -->
+      <path d="M24 24 L28 10 L36 18 L40 6 L44 18 L52 10 L56 24 Z" fill="#eab308" stroke="#fef08a" stroke-width="1.5"/>
+      <!-- Skull face -->
+      <ellipse cx="40" cy="38" rx="13" ry="15" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+      <circle cx="34" cy="36" r="4" fill="#0f172a"/><circle cx="46" cy="36" r="4" fill="#0f172a"/>
+      <circle cx="34" cy="36" r="2.2" fill="#22d3ee"/><circle cx="46" cy="36" r="2.2" fill="#22d3ee"/>
+      <path d="M35 48h10" stroke="#0f172a" stroke-width="2.5"/>
+    </svg>`,
+
+  enemy_dragon: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <!-- Wings -->
+      <path d="M16 40 L4 14 L26 24 Z" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.5"/>
+      <path d="M64 40 L76 14 L54 24 Z" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.5"/>
+      <!-- Horns -->
+      <path d="M28 24 L18 6 L34 18" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+      <path d="M52 24 L62 6 L46 18" fill="#fbbf24" stroke="#78350f" stroke-width="1.2"/>
+      <!-- Dragon Head -->
+      <path d="M24 28 L40 16 L56 28 L60 52 L40 68 L20 52 Z" fill="#b91c1c" stroke="#fca5a5" stroke-width="2"/>
+      <polygon points="30,38 38,34 36,42" fill="#fef08a"/>
+      <polygon points="50,38 42,34 44,42" fill="#fef08a"/>
+      <path d="M28 54 Q40 62 52 54" stroke="#ffedd5" stroke-width="2.5" fill="none"/>
+      <path d="M34 56 L36 62 L38 56 M42 56 L44 62 L46 56" fill="#fef3c7"/>
+    </svg>`,
+
+  // --- ADDITIONAL CAPTURABLE D&D MONSTERS (Detailed SVGs) ---
+  monster_crawler: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M18 60 Q14 40 30 26 Q46 14 62 28 Q68 42 52 56" fill="#4d7c0f" stroke="#a3e635" stroke-width="2"/>
+      <path d="M22 50 Q40 42 56 48 M26 38 Q42 30 58 36" stroke="#1a2e05" stroke-width="2.5" fill="none"/>
+      <circle cx="52" cy="30" r="10" fill="#65a30d" stroke="#d9f99d" stroke-width="1.5"/>
+      <circle cx="55" cy="27" r="2.2" fill="#fef08a"/>
+      <path d="M60 32 C68 26, 74 30, 72 36 M60 35 C70 36, 74 42, 68 46 M58 38 C64 44, 66 52, 60 54" stroke="#bef264" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </svg>`,
+
+  monster_mound: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M10 64 Q12 22 40 16 Q68 22 70 64 Z" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+      <path d="M18 58 Q28 34 40 40 Q52 28 62 58" fill="#166534" stroke="#86efac" stroke-width="1.5"/>
+      <ellipse cx="32" cy="40" rx="4" ry="2.5" fill="#fef08a"/>
+      <ellipse cx="48" cy="40" rx="4" ry="2.5" fill="#fef08a"/>
+      <path d="M26 52 Q40 60 54 52" stroke="#052e16" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M14 48 C6 42, 6 32, 16 30 M66 48 C74 42, 74 32, 64 30" stroke="#22c55e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    </svg>`,
+
+  monster_green_wyrm: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M16 38 L4 16 L28 24 Z" fill="#065f46" stroke="#6ee7b7" stroke-width="1.5"/>
+      <path d="M64 38 L76 16 L52 24 Z" fill="#065f46" stroke="#6ee7b7" stroke-width="1.5"/>
+      <path d="M24 28 L40 14 L56 28 L58 54 L40 68 L22 54 Z" fill="#059669" stroke="#a7f3d0" stroke-width="2"/>
+      <path d="M30 18 L40 6 L50 18" fill="#34d399" stroke="#064e3b" stroke-width="1.5"/>
+      <polygon points="30,38 38,34 36,42" fill="#fde047"/>
+      <polygon points="50,38 42,34 44,42" fill="#fde047"/>
+      <path d="M30 54 Q40 60 50 54" stroke="#d1fae5" stroke-width="2.5" fill="none"/>
+    </svg>`,
+
+  monster_rust: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <ellipse cx="40" cy="48" rx="22" ry="15" fill="#9a3412" stroke="#fdba74" stroke-width="2"/>
+      <path d="M22 44 L40 24 L58 44" fill="#c2410c" stroke="#fed7aa" stroke-width="1.5"/>
+      <path d="M30 34 C16 20, 8 18, 12 10 M50 34 C64 20, 72 18, 68 10" stroke="#fb923c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <circle cx="32" cy="46" r="3" fill="#fef08a"/><circle cx="48" cy="46" r="3" fill="#fef08a"/>
+      <path d="M22 60 L14 70 M32 62 L28 72 M48 62 L52 72 M58 60 L66 70" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/>
+    </svg>`,
+
+  monster_bulette: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M12 58 Q18 16 40 12 Q62 16 68 58 Z" fill="#a16207" stroke="#fde047" stroke-width="2"/>
+      <path d="M16 44 Q40 34 64 44 M20 32 Q40 22 60 32" stroke="#422006" stroke-width="2.5" fill="none"/>
+      <path d="M24 52 Q40 66 56 52 Z" fill="#291202"/>
+      <path d="M26 53 L30 59 L34 53 L38 60 L42 53 L46 60 L50 53 L54 58" fill="#fef9c3"/>
+      <circle cx="29" cy="44" r="3" fill="#facc15"/><circle cx="51" cy="44" r="3" fill="#facc15"/>
+    </svg>`,
+
+  monster_umberhulk: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M14 68 L22 26 Q40 10 58 26 L66 68 Z" fill="#1e3a5f" stroke="#7dd3fc" stroke-width="2"/>
+      <ellipse cx="32" cy="36" rx="5" ry="4" fill="#38bdf8"/><ellipse cx="48" cy="36" rx="5" ry="4" fill="#38bdf8"/>
+      <circle cx="40" cy="24" r="4" fill="#7dd3fc"/>
+      <path d="M26 48 Q20 62 34 64 M54 48 Q60 62 46 64" stroke="#e0f2fe" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="26" cy="48" r="3" fill="#0f172a"/><circle cx="54" cy="48" r="3" fill="#0f172a"/>
+    </svg>`,
+
+  monster_aboleth: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <ellipse cx="40" cy="40" rx="28" ry="18" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+      <circle cx="40" cy="28" r="5" fill="#f43f5e" stroke="#fff" stroke-width="1"/>
+      <circle cx="40" cy="38" r="6" fill="#f43f5e" stroke="#fff" stroke-width="1"/>
+      <circle cx="40" cy="48" r="5" fill="#f43f5e" stroke="#fff" stroke-width="1"/>
+      <path d="M16 44 C6 54, 12 68, 22 70 M64 44 C74 54, 68 68, 58 70 M24 54 C18 66, 28 72, 32 72 M56 54 C62 66, 52 72, 48 72" stroke="#0284c7" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    </svg>`,
+
+  monster_stormgiant: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M22 24 Q40 8 58 24 L56 50 L24 50 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2"/>
+      <path d="M24 44 Q40 72 56 44" fill="#e0f2fe" stroke="#60a5fa" stroke-width="1.5"/>
+      <circle cx="33" cy="34" r="3.5" fill="#fef08a"/><circle cx="47" cy="34" r="3.5" fill="#fef08a"/>
+      <path d="M40 6 L34 22 H42 L36 32" stroke="#fde047" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+    </svg>`,
+
+  monster_fire_elem: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M40 8 Q58 24 62 46 Q64 68 40 72 Q16 68 18 46 Q22 24 40 8 Z" fill="#ea580c" stroke="#fde047" stroke-width="2"/>
+      <path d="M40 20 Q52 34 52 50 Q50 64 40 66 Q30 64 28 50 Q28 34 40 20 Z" fill="#facc15"/>
+      <polygon points="28,44 36,40 34,48" fill="#fef9c3"/><polygon points="52,44 44,40 46,48" fill="#fef9c3"/>
+    </svg>`,
+
+  monster_hellhound: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M20 26 L12 8 L32 22 Z M60 26 L68 8 L48 22 Z" fill="#7f1d1d" stroke="#fb923c" stroke-width="1.5"/>
+      <path d="M20 28 Q40 16 60 28 L56 58 L40 68 L24 58 Z" fill="#991b1b" stroke="#f97316" stroke-width="2"/>
+      <circle cx="31" cy="38" r="4" fill="#fef08a"/><circle cx="49" cy="38" r="4" fill="#fef08a"/>
+      <path d="M28 54 L34 58 L40 54 L46 58 L52 54" stroke="#fed7aa" stroke-width="2.5" fill="none"/>
+    </svg>`,
+
+  monster_drider: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M20 44 L4 24 M20 50 L4 44 M22 56 L6 66 M60 44 L76 24 M60 50 L76 44 M58 56 L74 66" stroke="#c084fc" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="40" cy="54" rx="20" ry="14" fill="#3b0764" stroke="#e9d5ff" stroke-width="2"/>
+      <circle cx="40" cy="28" r="12" fill="#581c87" stroke="#d8b4fe" stroke-width="1.8"/>
+      <circle cx="35" cy="27" r="2.5" fill="#f43f5e"/><circle cx="45" cy="27" r="2.5" fill="#f43f5e"/>
+    </svg>`,
+
+  monster_shadowdemon: `
+    <svg viewBox="0 0 80 80" class="w-full h-full">
+      <path d="M16 42 L6 12 L28 28 Z M64 42 L74 12 L52 28 Z" fill="#2e1065" stroke="#a855f7" stroke-width="1.5"/>
+      <path d="M22 30 Q40 12 58 30 L64 66 L40 58 L16 66 Z" fill="#0f0720" stroke="#c084fc" stroke-width="2"/>
+      <polygon points="30,38 38,34 36,42" fill="#e879f9"/><polygon points="50,38 42,34 44,42" fill="#e879f9"/>
+      <path d="M30 50 Q40 58 50 50" stroke="#f0abfc" stroke-width="2" fill="none"/>
+    </svg>`,
+
+  // --- 30 NEW CLASSIC D&D MONSTERS (6 per color) ---
+  // GREEN
+  monster_tarrasque: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M12 58 Q18 14 40 10 Q62 14 68 58 Z" fill="#14532d" stroke="#86efac" stroke-width="2"/><path d="M20 28 L12 10 L30 22 M60 28 L68 10 L50 22" fill="#4ade80" stroke="#052e16" stroke-width="1.5"/><path d="M24 38 L40 28 L56 38 L52 64 L28 64 Z" fill="#166534" stroke="#bbf7d0" stroke-width="1.8"/><circle cx="32" cy="42" r="3" fill="#facc15"/><circle cx="48" cy="42" r="3" fill="#facc15"/><path d="M28 54 L34 60 L40 54 L46 60 L52 54" fill="#fef08a"/></svg>`,
+  monster_ankheg: `<svg viewBox="0 0 80 80" class="w-full h-full"><ellipse cx="40" cy="44" rx="22" ry="20" fill="#3f6212" stroke="#bef264" stroke-width="2"/><path d="M22 30 Q40 12 58 30" fill="#65a30d" stroke="#ecfccb" stroke-width="1.5"/><path d="M26 52 Q16 66 30 68 M54 52 Q64 66 50 68" stroke="#fef08a" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="32" cy="38" r="3.2" fill="#fde047"/><circle cx="48" cy="38" r="3.2" fill="#fde047"/></svg>`,
+  monster_black_pudding: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M12 64 Q8 34 26 24 Q40 10 56 26 Q72 34 68 64 Z" fill="#0f172a" stroke="#4ade80" stroke-width="2.2"/><ellipse cx="30" cy="38" rx="6" ry="3.5" fill="#22c55e" opacity="0.65"/><circle cx="50" cy="44" r="4" fill="#22c55e" opacity="0.55"/><circle cx="40" cy="54" r="3" fill="#86efac" opacity="0.7"/></svg>`,
+  monster_basilisk: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M14 54 Q20 20 40 18 Q60 20 66 54 L58 64 L22 64 Z" fill="#15803d" stroke="#86efac" stroke-width="2"/><path d="M24 26 L30 14 L38 24 L42 14 L50 24 L56 16" fill="#4ade80" stroke="#052e16" stroke-width="1.2"/><circle cx="31" cy="40" r="5" fill="#a3e635" stroke="#052e16" stroke-width="1.2"/><circle cx="49" cy="40" r="5" fill="#a3e635" stroke="#052e16" stroke-width="1.2"/><circle cx="31" cy="40" r="2" fill="#000"/><circle cx="49" cy="40" r="2" fill="#000"/></svg>`,
+  monster_troll: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M20 68 L22 26 Q40 12 58 26 L60 68 Z" fill="#166534" stroke="#86efac" stroke-width="2"/><path d="M36 32 L44 32 L42 52 L38 52 Z" fill="#15803d" stroke="#052e16" stroke-width="1.5"/><circle cx="30" cy="36" r="3" fill="#facc15"/><circle cx="50" cy="36" r="3" fill="#facc15"/><path d="M28 56 L32 48 L36 56 M44 56 L48 48 L52 56" fill="#fef3c7"/></svg>`,
+  monster_otyugh: `<svg viewBox="0 0 80 80" class="w-full h-full"><ellipse cx="40" cy="46" rx="22" ry="18" fill="#4d7c0f" stroke="#bef264" stroke-width="2"/><path d="M24 38 C10 24, 10 10, 22 10 M56 38 C70 24, 70 10, 58 10 M40 28 L40 8" stroke="#65a30d" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="40" cy="10" r="4" fill="#fde047"/><path d="M26 48 Q40 60 54 48 Z" fill="#1a2e05"/></svg>`,
+
+  // YELLOW
+  monster_ochre_jelly: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M12 64 Q10 28 30 22 Q44 10 58 26 Q72 34 68 64 Z" fill="#ca8a04" stroke="#fef08a" stroke-width="2.2"/><circle cx="30" cy="40" r="4" fill="#fef9c3" opacity="0.8"/><circle cx="50" cy="36" r="3" fill="#fef9c3" opacity="0.75"/><circle cx="42" cy="52" r="3.5" fill="#fde047" opacity="0.7"/></svg>`,
+  monster_xorn: `<svg viewBox="0 0 80 80" class="w-full h-full"><ellipse cx="40" cy="42" rx="24" ry="22" fill="#854d0e" stroke="#fde047" stroke-width="2"/><path d="M22 28 Q40 16 58 28 Q40 38 22 28 Z" fill="#1c1917"/><circle cx="24" cy="44" r="4" fill="#facc15"/><circle cx="40" cy="48" r="4" fill="#facc15"/><circle cx="56" cy="44" r="4" fill="#facc15"/></svg>`,
+  monster_gorgon: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M18 32 L8 14 L28 24 M62 32 L72 14 L52 24" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/><path d="M22 28 L40 18 L58 28 L54 60 L40 68 L26 60 Z" fill="#64748b" stroke="#fde047" stroke-width="2"/><circle cx="31" cy="40" r="3.5" fill="#4ade80"/><circle cx="49" cy="40" r="3.5" fill="#4ade80"/><circle cx="40" cy="56" r="4" fill="#eab308"/></svg>`,
+  monster_manticore: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M16 42 L6 16 L28 28 Z M64 42 L74 16 L52 28 Z" fill="#92400e" stroke="#fde047" stroke-width="1.5"/><circle cx="40" cy="42" r="20" fill="#d97706" stroke="#fef08a" stroke-width="2"/><circle cx="33" cy="38" r="3" fill="#fef08a"/><circle cx="47" cy="38" r="3" fill="#fef08a"/><path d="M30 52 Q40 58 50 52" stroke="#451a03" stroke-width="2.5" fill="none"/></svg>`,
+  monster_griffon: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M14 40 L4 14 L26 26 Z M66 40 L76 14 L54 26 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/><circle cx="40" cy="42" r="20" fill="#f59e0b" stroke="#fef08a" stroke-width="2"/><polygon points="40,40 31,52 40,62 49,52" fill="#facc15" stroke="#78350f" stroke-width="1.5"/><circle cx="32" cy="36" r="3" fill="#1e293b"/><circle cx="48" cy="36" r="3" fill="#1e293b"/></svg>`,
+  monster_cockatrice: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M28 24 L36 10 L42 20 L48 12 L52 24" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/><circle cx="40" cy="40" r="18" fill="#eab308" stroke="#fef9c3" stroke-width="2"/><polygon points="40,38 33,48 40,56 47,48" fill="#fef08a" stroke="#713f12" stroke-width="1.5"/><circle cx="33" cy="35" r="3" fill="#dc2626"/><circle cx="47" cy="35" r="3" fill="#dc2626"/></svg>`,
+
+  // BLUE
+  monster_intellect_devourer: `<svg viewBox="0 0 80 80" class="w-full h-full"><ellipse cx="40" cy="36" rx="22" ry="18" fill="#f472b6" stroke="#bae6fd" stroke-width="2"/><path d="M22 32 Q40 20 58 32 M22 40 Q40 50 58 40 M40 18 L40 54" stroke="#9d174d" stroke-width="2" fill="none"/><path d="M22 50 L14 68 M32 52 L28 70 M48 52 L52 70 M58 50 L66 68" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/></svg>`,
+  monster_blink_dog: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M22 28 L14 10 L32 22 M58 28 L66 10 L48 22" fill="#0284c7" stroke="#bae6fd" stroke-width="1.5"/><path d="M20 30 Q40 18 60 30 L56 58 L40 68 L24 58 Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2"/><circle cx="32" cy="40" r="3.5" fill="#fef08a"/><circle cx="48" cy="40" r="3.5" fill="#fef08a"/><circle cx="40" cy="52" r="4" fill="#0f172a"/></svg>`,
+  monster_flumph: `<svg viewBox="0 0 80 80" class="w-full h-full"><ellipse cx="40" cy="36" rx="26" ry="14" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2"/><path d="M30 24 L26 12 M50 24 L54 12" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="12" r="3.5" fill="#0284c7"/><circle cx="54" cy="12" r="3.5" fill="#0284c7"/><path d="M24 48 L20 66 M34 50 L32 68 M46 50 L48 68 M56 48 L60 66" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/></svg>`,
+  monster_frost_giant: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M22 22 Q40 10 58 22 L56 54 L24 54 Z" fill="#0284c7" stroke="#e0f2fe" stroke-width="2"/><path d="M24 42 Q40 72 56 42" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.5"/><circle cx="33" cy="33" r="3" fill="#fef08a"/><circle cx="47" cy="33" r="3" fill="#fef08a"/></svg>`,
+  monster_kraken: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M24 38 Q40 6 56 38 Z" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/><circle cx="32" cy="34" r="3.5" fill="#facc15"/><circle cx="48" cy="34" r="3.5" fill="#facc15"/><path d="M22 42 C10 50, 8 64, 18 70 M32 42 C24 54, 24 66, 30 72 M48 42 C56 54, 56 66, 50 72 M58 42 C70 50, 72 64, 62 70" stroke="#0284c7" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  monster_remorhaz: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M18 64 Q14 26 40 18 Q66 26 62 64 Z" fill="#0369a1" stroke="#f97316" stroke-width="2.5"/><path d="M22 36 L40 24 L58 36 M20 50 L40 38 L60 50" stroke="#fb923c" stroke-width="2.5" fill="none"/><circle cx="32" cy="32" r="3" fill="#fef08a"/><circle cx="48" cy="32" r="3" fill="#fef08a"/></svg>`,
+
+  // RED
+  monster_balor: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M14 40 L4 12 L28 24 Z M66 40 L76 12 L52 24 Z" fill="#450a0a" stroke="#f97316" stroke-width="1.5"/><path d="M24 28 L16 8 L34 20 M56 28 L64 8 L46 20" fill="#facc15" stroke="#7f1d1d" stroke-width="1.2"/><path d="M22 30 Q40 14 58 30 L56 62 L40 70 L24 62 Z" fill="#991b1b" stroke="#fb923c" stroke-width="2"/><polygon points="30,38 38,34 36,42" fill="#fef08a"/><polygon points="50,38 42,34 44,42" fill="#fef08a"/></svg>`,
+  monster_chimera: `<svg viewBox="0 0 80 80" class="w-full h-full"><circle cx="24" cy="40" r="14" fill="#b91c1c" stroke="#fca5a5" stroke-width="1.5"/><circle cx="56" cy="40" r="14" fill="#92400e" stroke="#fde047" stroke-width="1.5"/><circle cx="40" cy="30" r="15" fill="#d97706" stroke="#fef08a" stroke-width="1.8"/><circle cx="35" cy="28" r="2.5" fill="#fef08a"/><circle cx="45" cy="28" r="2.5" fill="#fef08a"/></svg>`,
+  monster_efreeti: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M22 24 L14 8 L30 20 M58 24 L66 8 L50 20" fill="#facc15" stroke="#7c2d12" stroke-width="1.2"/><path d="M22 26 Q40 10 58 26 L56 58 Q40 72 24 58 Z" fill="#c2410c" stroke="#fde047" stroke-width="2"/><circle cx="32" cy="36" r="3.5" fill="#fef08a"/><circle cx="48" cy="36" r="3.5" fill="#fef08a"/><path d="M30 52 Q40 60 50 52" stroke="#fef08a" stroke-width="2" fill="none"/></svg>`,
+  monster_pit_fiend: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M16 42 L4 14 L26 26 Z M64 42 L76 14 L54 26 Z" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.5"/><path d="M22 28 Q40 12 58 28 L56 62 L40 70 L24 62 Z" fill="#b91c1c" stroke="#fecaca" stroke-width="2"/><polygon points="29,38 37,35 35,43" fill="#fde047"/><polygon points="51,38 43,35 45,43" fill="#fde047"/><path d="M28 54 L34 60 L40 54 L46 60 L52 54" fill="#fff"/></svg>`,
+  monster_hydra: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M22 64 C16 44, 14 26, 20 18 M40 64 L40 14 M58 64 C64 44, 66 26, 60 18" stroke="#dc2626" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="20" cy="18" r="8" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/><circle cx="40" cy="14" r="9" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/><circle cx="60" cy="18" r="8" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/></svg>`,
+  monster_nightmare: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M22 24 L14 8 L32 20 M58 24 L66 8 L48 20" fill="#f97316" stroke="#fef08a" stroke-width="1.2"/><path d="M24 28 Q40 16 56 28 L54 60 L40 68 L26 60 Z" fill="#1c1917" stroke="#f97316" stroke-width="2"/><circle cx="32" cy="38" r="3.5" fill="#f97316"/><circle cx="48" cy="38" r="3.5" fill="#f97316"/></svg>`,
+
+  // PURPLE
+  monster_death_knight: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M20 68 L24 24 Q40 10 56 24 L60 68 Z" fill="#1e1b4b" stroke="#c084fc" stroke-width="2"/><path d="M28 32 H52 L48 54 L40 60 L32 54 Z" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/><circle cx="34" cy="40" r="3" fill="#f43f5e"/><circle cx="46" cy="40" r="3" fill="#f43f5e"/></svg>`,
+  monster_demogorgon: `<svg viewBox="0 0 80 80" class="w-full h-full"><circle cx="26" cy="28" r="13" fill="#581c87" stroke="#e9d5ff" stroke-width="1.8"/><circle cx="54" cy="28" r="13" fill="#581c87" stroke="#e9d5ff" stroke-width="1.8"/><path d="M20 42 C10 54, 14 68, 22 70 M60 42 C70 54, 66 68, 58 70" stroke="#a855f7" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="26" cy="26" r="2.5" fill="#f43f5e"/><circle cx="54" cy="26" r="2.5" fill="#f43f5e"/></svg>`,
+  monster_vampire: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M16 70 L18 26 L40 16 L62 26 L64 70 Z" fill="#312e81" stroke="#c084fc" stroke-width="2"/><ellipse cx="40" cy="36" rx="14" ry="16" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/><circle cx="34" cy="34" r="2.8" fill="#dc2626"/><circle cx="46" cy="34" r="2.8" fill="#dc2626"/><path d="M34 46 L36 52 L38 46 M42 46 L44 52 L46 46" fill="#fff"/></svg>`,
+  monster_wraith: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M18 70 L24 26 Q40 10 56 26 L62 70 Q40 58 18 70 Z" fill="#0f0720" stroke="#c084fc" stroke-width="2"/><circle cx="33" cy="36" r="3.5" fill="#38bdf8"/><circle cx="47" cy="36" r="3.5" fill="#38bdf8"/></svg>`,
+  monster_banshee: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M20 70 Q16 28 40 16 Q64 28 60 70 Z" fill="#4c1d95" stroke="#e9d5ff" stroke-width="2"/><ellipse cx="40" cy="36" rx="12" ry="14" fill="#ddd6fe"/><circle cx="35" cy="33" r="2.5" fill="#0f172a"/><circle cx="45" cy="33" r="2.5" fill="#0f172a"/><ellipse cx="40" cy="44" rx="5" ry="6" fill="#0f172a"/></svg>`,
+  monster_cloaker: `<svg viewBox="0 0 80 80" class="w-full h-full"><path d="M10 60 L24 18 L40 28 L56 18 L70 60 Q40 48 10 60 Z" fill="#1e1033" stroke="#a855f7" stroke-width="2"/><circle cx="33" cy="38" r="3" fill="#f43f5e"/><circle cx="47" cy="38" r="3" fill="#f43f5e"/></svg>`,
+
+  // --- OBSTACLES & SPECIALS ---
+  crate: `
+    <svg viewBox="0 0 64 64" class="w-full h-full">
+      <rect x="6" y="6" width="52" height="52" rx="8" fill="#754720" stroke="#c99352" stroke-width="3"/>
+      <path d="M6 22h52M6 42h52M14 10l36 44M50 10L14 54" stroke="#4a2a0e" stroke-width="3.5"/>
+      <rect x="6" y="6" width="52" height="52" rx="8" fill="none" stroke="#3b200a" stroke-width="2"/>
+    </svg>`,
+
+  bomb_v: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="24" fill="#183d26" stroke="#a6ffcb" stroke-width="3"/><path d="M32 10 L42 22 H35 V42 H42 L32 54 L22 42 H29 V22 H22 Z" fill="#2ee67b" stroke="#fff" stroke-width="1.5"/></svg>`,
+  bomb_h: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="24" fill="#4f3706" stroke="#fff0a6" stroke-width="3"/><path d="M10 32 L22 22 V29 H42 V22 L54 32 L42 42 V35 H22 V42 Z" fill="#ffd038" stroke="#fff" stroke-width="1.5"/></svg>`,
+  bomb_c: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="24" fill="#0b3a59" stroke="#b5ecff" stroke-width="3"/><circle cx="32" cy="32" r="12" fill="none" stroke="#38c6ff" stroke-width="4" stroke-dasharray="6 4"/><circle cx="32" cy="32" r="5" fill="#fff"/></svg>`,
+  bomb_x: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="24" fill="#4f0a15" stroke="#ffb3ba" stroke-width="3"/><path d="M32 12 L38 26 L52 32 L38 38 L32 52 L26 38 L12 32 L26 26 Z" fill="#ff4757" stroke="#fff" stroke-width="1.5"/></svg>`,
+  bomb_d: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="24" fill="#2e0b4d" stroke="#e4c2ff" stroke-width="3"/><path d="M16 16 L48 48 M48 16 L16 48" stroke="#b85cff" stroke-width="7" stroke-linecap="round"/><circle cx="32" cy="32" r="7" fill="#fff"/></svg>`,
+  key_item: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="24" cy="28" r="11" fill="none" stroke="#ffd24d" stroke-width="5"/><path d="M33 31 L54 46 M46 40 L42 46 M52 44 L48 50" stroke="#ffd24d" stroke-width="5" stroke-linecap="round"/></svg>`,
+};
+
+/* =========================================================================
+   2. GAME DATA (20 Classic D&D Monsters Roster, Stages, Waves)
+   ========================================================================= */
+
+const ALL_MONSTERS = [
+  // --- GREEN (Acid) ---
+  { id: 'cube',        color: 'green',  name: 'Gelatinous Cube',      skill: 'Acid Column Bomb',  bombType: 'bomb_v', baseAtk: 28, chargeNeed: 12, art: 'monster_cube',       starter: true,  ultName: 'Acidic Flood',     ultDesc: 'Dissolves 2 full columns and turns nearby tiles Green.' },
+  { id: 'crawler',     color: 'green',  name: 'Carrion Crawler',      skill: 'Paralyzing Column', bombType: 'bomb_v', baseAtk: 31, chargeNeed: 12, art: 'monster_crawler',    starter: false, ultName: 'Venom Sweep',      ultDesc: 'Clears all crates and converts 10 tiles to Green.' },
+  { id: 'mound',       color: 'green',  name: 'Shambling Mound',      skill: 'Root Column Bomb',  bombType: 'bomb_v', baseAtk: 33, chargeNeed: 13, art: 'monster_mound',      starter: false, ultName: 'Overgrowth',       ultDesc: 'Turns half the board Green and heals +2 Moves.' },
+  { id: 'green_wyrm',  color: 'green',  name: 'Green Dragon Wyrmling',skill: 'Acid Breath Bomb',  bombType: 'bomb_x', baseAtk: 37, chargeNeed: 13, art: 'monster_green_wyrm', starter: false, ultName: 'Corrosive Cloud',  ultDesc: 'Heavy Acid burst damage + spawns 2 Green Bombs.' },
+
+  // --- YELLOW (Bite / Gold) ---
+  { id: 'mimic',       color: 'yellow', name: 'Mimic',                skill: 'Bite Row Bomb',     bombType: 'bomb_h', baseAtk: 30, chargeNeed: 12, art: 'monster_mimic',      starter: true,  ultName: 'Treasure Ambush',  ultDesc: 'Spawns 3 bombs on the board and grants +50 Gold.' },
+  { id: 'owlbear',     color: 'yellow', name: 'Owlbear',              skill: 'Claw Row Bomb',     bombType: 'bomb_h', baseAtk: 34, chargeNeed: 12, art: 'enemy_owlbear',      starter: false, ultName: 'Crushing Rampage', ultDesc: 'Smashes a giant 3x3 area for massive damage.' },
+  { id: 'rust',        color: 'yellow', name: 'Rust Monster',         skill: 'Corrode Row Bomb',  bombType: 'bomb_h', baseAtk: 32, chargeNeed: 12, art: 'monster_rust',       starter: false, ultName: 'Metal Feast',      ultDesc: 'Destroys every crate and gives +40 Gold.' },
+  { id: 'bulette',     color: 'yellow', name: 'Bulette',              skill: 'Landshark Slam',    bombType: 'bomb_x', baseAtk: 36, chargeNeed: 13, art: 'monster_bulette',    starter: false, ultName: 'Seismic Breach',   ultDesc: 'Blasts 2 full rows and deals burst damage.' },
+
+  // --- BLUE (Psionic) ---
+  { id: 'mindflayer',  color: 'blue',   name: 'Mind Flayer',          skill: 'Psionic Converter', bombType: 'bomb_c', baseAtk: 34, chargeNeed: 13, art: 'monster_mindflayer', starter: true,  ultName: 'Psionic Dominion', ultDesc: 'Takes over half the board and converts it to Blue!' },
+  { id: 'umberhulk',   color: 'blue',   name: 'Umber Hulk',           skill: 'Confusing Gaze',    bombType: 'bomb_c', baseAtk: 35, chargeNeed: 13, art: 'monster_umberhulk',  starter: false, ultName: 'Tremor Tunnel',    ultDesc: 'Converts a wide cross of tiles to Blue + DMG.' },
+  { id: 'aboleth',     color: 'blue',   name: 'Aboleth',              skill: 'Mucus Converter',   bombType: 'bomb_c', baseAtk: 38, chargeNeed: 13, art: 'monster_aboleth',    starter: false, ultName: 'Enslaving Tide',   ultDesc: 'Turns half the board Blue and clears hazards.' },
+  { id: 'stormgiant',  color: 'blue',   name: 'Storm Giant',          skill: 'Thunder Converter', bombType: 'bomb_x', baseAtk: 41, chargeNeed: 14, art: 'monster_stormgiant', starter: false, ultName: 'Lightning Call',   ultDesc: 'Strikes with massive Blue lightning damage.' },
+
+  // --- RED (Fire / Disintegration) ---
+  { id: 'beholder',    color: 'red',    name: 'Beholder',             skill: 'Disintegration',    bombType: 'bomb_x', baseAtk: 38, chargeNeed: 14, art: 'monster_beholder',   starter: true,  ultName: 'Eye Ray Volley',   ultDesc: 'Blasts an X + Cross across the board for huge DMG.' },
+  { id: 'fire_elem',   color: 'red',    name: 'Fire Elemental',       skill: 'Flame Burst',       bombType: 'bomb_x', baseAtk: 36, chargeNeed: 13, art: 'monster_fire_elem',  starter: false, ultName: 'Wildfire',         ultDesc: 'Ignites 14 tiles into Red + burn damage.' },
+  { id: 'hellhound',   color: 'red',    name: 'Hell Hound',           skill: 'Fire Breath',       bombType: 'bomb_h', baseAtk: 35, chargeNeed: 12, art: 'monster_hellhound',  starter: false, ultName: 'Infernal Pack',    ultDesc: 'Spawns 2 Red bombs and blasts the enemy.' },
+  { id: 'red_dragon',  color: 'red',    name: 'Ancient Red Dragon',   skill: 'Dragonfire Bomb',   bombType: 'bomb_x', baseAtk: 44, chargeNeed: 14, art: 'enemy_dragon',       starter: false, ultName: 'Inferno Breath',   ultDesc: 'Turns half the board Red + massive fire DMG!' },
+
+  // --- PURPLE (Shadow) ---
+  { id: 'displacer',   color: 'purple', name: 'Displacer Beast',      skill: 'Shadow Nova',       bombType: 'bomb_d', baseAtk: 32, chargeNeed: 13, art: 'monster_displacer',  starter: true,  ultName: 'Shadow Blink',     ultDesc: 'Clears all crates and converts tiles to Purple.' },
+  { id: 'lich',        color: 'purple', name: 'Lich',                 skill: 'Necrotic Nova',     bombType: 'bomb_d', baseAtk: 42, chargeNeed: 14, art: 'enemy_lich',         starter: false, ultName: 'Soul Harvest',     ultDesc: 'Drains enemy HP, gives +2 Moves, converts Purple.' },
+  { id: 'drider',      color: 'purple', name: 'Drider',               skill: 'Web Diagonal',      bombType: 'bomb_d', baseAtk: 35, chargeNeed: 13, art: 'monster_drider',     starter: false, ultName: 'Spider Swarm',     ultDesc: 'Spawns 3 bombs on the board + poison DMG.' },
+  { id: 'shadowdemon', color: 'purple', name: 'Shadow Demon',         skill: 'Void Slash',        bombType: 'bomb_d', baseAtk: 39, chargeNeed: 13, art: 'monster_shadowdemon',starter: false, ultName: 'Eclipse Veil',     ultDesc: 'Turns half the board Purple + Shadow burst.' },
+
+  // --- 30 NEW UNLOCKED CLASSIC D&D MONSTERS (6 per color) ---
+  // GREEN
+  { id: 'tarrasque',     color: 'green',  name: 'Tarrasque',          rarity: 'Mythic',    skill: 'Cataclysm Stomp',   bombType: 'bomb_x', baseAtk: 48, chargeNeed: 14, art: 'monster_tarrasque',     starter: false, ultName: 'Worldbreaker Roar',   ultDesc: 'Clears entire bottom 3 rows + massive DMG!' },
+  { id: 'ankheg',        color: 'green',  name: 'Ankheg',             rarity: 'Uncommon',  skill: 'Acid Spray',        bombType: 'bomb_v', baseAtk: 32, chargeNeed: 12, art: 'monster_ankheg',        starter: false, ultName: 'Subterranean Trench', ultDesc: 'Clears 2 full columns on the board.' },
+  { id: 'black_pudding', color: 'green',  name: 'Black Pudding',      rarity: 'Rare',      skill: 'Corrosive Split',   bombType: 'bomb_c', baseAtk: 35, chargeNeed: 13, art: 'monster_black_pudding', starter: false, ultName: 'Ooze Flood',          ultDesc: 'Converts 16 tiles to Green!' },
+  { id: 'basilisk',      color: 'green',  name: 'Basilisk',           rarity: 'Rare',      skill: 'Petrify Gaze',      bombType: 'bomb_x', baseAtk: 36, chargeNeed: 13, art: 'monster_basilisk',      starter: false, ultName: 'Stone Garden',        ultDesc: 'Detonates 3x3 bombs & deals bonus DMG.' },
+  { id: 'troll',         color: 'green',  name: 'Troll',              rarity: 'Uncommon',  skill: 'Regen Slam',        bombType: 'bomb_v', baseAtk: 34, chargeNeed: 12, art: 'monster_troll',         starter: false, ultName: 'Berserk Rend',        ultDesc: 'Converts 12 tiles Green & spawns a bomb.' },
+  { id: 'otyugh',        color: 'green',  name: 'Otyugh',             rarity: 'Rare',      skill: 'Tentacle Lash',     bombType: 'bomb_x', baseAtk: 33, chargeNeed: 12, art: 'monster_otyugh',        starter: false, ultName: 'Refuse Pit',          ultDesc: 'Clears a cross pattern across the board.' },
+
+  // YELLOW
+  { id: 'ochre_jelly',   color: 'yellow', name: 'Ochre Jelly',        rarity: 'Uncommon',  skill: 'Split Strike',      bombType: 'bomb_c', baseAtk: 32, chargeNeed: 12, art: 'monster_ochre_jelly',   starter: false, ultName: 'Golden Tide',         ultDesc: 'Converts 14 tiles to Yellow!' },
+  { id: 'xorn',          color: 'yellow', name: 'Xorn',               rarity: 'Rare',      skill: 'Phase Bite',        bombType: 'bomb_h', baseAtk: 36, chargeNeed: 13, art: 'monster_xorn',          starter: false, ultName: 'Gemquake',            ultDesc: 'Clears 2 rows & grants +60 Gold!' },
+  { id: 'gorgon',        color: 'yellow', name: 'Gorgon',             rarity: 'Rare',      skill: 'Iron Charge',       bombType: 'bomb_d', baseAtk: 37, chargeNeed: 13, art: 'monster_gorgon',        starter: false, ultName: 'Petrifying Breath',   ultDesc: 'Diagonal blast across board + bonus DMG.' },
+  { id: 'manticore',     color: 'yellow', name: 'Manticore',          rarity: 'Rare',      skill: 'Tail Volley',       bombType: 'bomb_x', baseAtk: 35, chargeNeed: 12, art: 'monster_manticore',     starter: false, ultName: 'Spike Storm',         ultDesc: 'Hits 12 random tiles for heavy DMG!' },
+  { id: 'griffon',       color: 'yellow', name: 'Griffon',            rarity: 'Uncommon',  skill: 'Diving Claw',       bombType: 'bomb_h', baseAtk: 33, chargeNeed: 12, art: 'monster_griffon',       starter: false, ultName: 'Skyward Sweep',       ultDesc: 'Clears the entire top 3 rows!' },
+  { id: 'cockatrice',    color: 'yellow', name: 'Cockatrice',         rarity: 'Uncommon',  skill: 'Peck Jolt',         bombType: 'bomb_c', baseAtk: 31, chargeNeed: 12, art: 'monster_cockatrice',    starter: false, ultName: 'Stone Flurry',        ultDesc: 'Converts 12 tiles to Yellow.' },
+
+  // BLUE
+  { id: 'intellect_devourer', color: 'blue', name: 'Intellect Devourer', rarity: 'Rare',   skill: 'Body Thief',        bombType: 'bomb_c', baseAtk: 37, chargeNeed: 13, art: 'monster_intellect_devourer', starter: false, ultName: 'Mind Hijack',     ultDesc: 'Converts half the board to Blue!' },
+  { id: 'blink_dog',     color: 'blue',   name: 'Blink Dog',          rarity: 'Uncommon',  skill: 'Phase Bite',        bombType: 'bomb_c', baseAtk: 33, chargeNeed: 12, art: 'monster_blink_dog',     starter: false, ultName: 'Pack Teleport',       ultDesc: 'Clears 10 random tiles & spawns a bomb.' },
+  { id: 'flumph',        color: 'blue',   name: 'Flumph',             rarity: 'Uncommon',  skill: 'Stench Spray',      bombType: 'bomb_c', baseAtk: 30, chargeNeed: 12, art: 'monster_flumph',        starter: false, ultName: 'Psionic Harmony',     ultDesc: 'Converts 14 tiles to Blue.' },
+  { id: 'frost_giant',   color: 'blue',   name: 'Frost Giant',        rarity: 'Epic',      skill: 'Glacial Axe',       bombType: 'bomb_v', baseAtk: 42, chargeNeed: 14, art: 'monster_frost_giant',   starter: false, ultName: 'Blizzard Cleave',     ultDesc: 'Clears 3 full columns on the board!' },
+  { id: 'kraken',        color: 'blue',   name: 'Kraken',             rarity: 'Mythic',    skill: 'Ink Cloud',         bombType: 'bomb_x', baseAtk: 46, chargeNeed: 14, art: 'monster_kraken',        starter: false, ultName: 'Maelstrom Grasp',     ultDesc: 'Clears the entire outer border ring!' },
+  { id: 'remorhaz',      color: 'blue',   name: 'Remorhaz',           rarity: 'Epic',      skill: 'Thermal Gulp',      bombType: 'bomb_d', baseAtk: 40, chargeNeed: 13, art: 'monster_remorhaz',      starter: false, ultName: 'Ice-Fire Surge',      ultDesc: 'Clears an X-diagonal pattern + DMG.' },
+
+  // RED
+  { id: 'balor',         color: 'red',    name: 'Balor',              rarity: 'Mythic',    skill: 'Whip Lash',         bombType: 'bomb_x', baseAtk: 47, chargeNeed: 14, art: 'monster_balor',         starter: false, ultName: 'Hellfire Nova',       ultDesc: 'Clears 3x3 bombs across the board!' },
+  { id: 'chimera',       color: 'red',    name: 'Chimera',            rarity: 'Epic',      skill: 'Tri-Breath',        bombType: 'bomb_c', baseAtk: 41, chargeNeed: 13, art: 'monster_chimera',       starter: false, ultName: 'Triple Cataclysm',    ultDesc: 'Converts 15 tiles to Red!' },
+  { id: 'efreeti',       color: 'red',    name: 'Efreeti',            rarity: 'Epic',      skill: 'Flame Blade',       bombType: 'bomb_h', baseAtk: 42, chargeNeed: 13, art: 'monster_efreeti',       starter: false, ultName: 'Wish of Cinders',     ultDesc: 'Clears 2 rows + massive DMG!' },
+  { id: 'pit_fiend',     color: 'red',    name: 'Pit Fiend',          rarity: 'Mythic',    skill: 'Meteor Mace',       bombType: 'bomb_x', baseAtk: 45, chargeNeed: 14, art: 'monster_pit_fiend',     starter: false, ultName: 'Nine Hells Rain',     ultDesc: 'Clears 14 random tiles for huge DMG.' },
+  { id: 'hydras',        color: 'red',    name: 'Hydras',             rarity: 'Epic',      skill: 'Five-Head Bite',    bombType: 'bomb_h', baseAtk: 40, chargeNeed: 13, art: 'monster_hydra',         starter: false, ultName: 'Hydra Frenzy',        ultDesc: 'Spawns 3 Red bombs on the board!' },
+  { id: 'nightmare',     color: 'red',    name: 'Nightmare',          rarity: 'Rare',      skill: 'Hoof Ember',        bombType: 'bomb_d', baseAtk: 36, chargeNeed: 12, art: 'monster_nightmare',     starter: false, ultName: 'Hellride',            ultDesc: 'Clears diagonal pattern + DMG.' },
+
+  // PURPLE
+  { id: 'death_knight',  color: 'purple', name: 'Death Knight',       rarity: 'Epic',      skill: 'Hellfire Orb',      bombType: 'bomb_c', baseAtk: 43, chargeNeed: 14, art: 'monster_death_knight',  starter: false, ultName: 'Doom Command',        ultDesc: 'Converts 16 tiles to Purple!' },
+  { id: 'demogorgon',    color: 'purple', name: 'Demogorgon',         rarity: 'Mythic',    skill: 'Abyssal Gaze',      bombType: 'bomb_d', baseAtk: 48, chargeNeed: 14, art: 'monster_demogorgon',    starter: false, ultName: 'Twin Madness',        ultDesc: 'Converts half the board to Purple!' },
+  { id: 'vampire',       color: 'purple', name: 'Vampire',            rarity: 'Epic',      skill: 'Blood Drain',       bombType: 'bomb_x', baseAtk: 40, chargeNeed: 13, art: 'monster_vampire',       starter: false, ultName: 'Nightfall Swarm',     ultDesc: 'Clears cross + converts 10 tiles Purple.' },
+  { id: 'wraith',        color: 'purple', name: 'Wraith',             rarity: 'Rare',      skill: 'Life Drain',        bombType: 'bomb_v', baseAtk: 36, chargeNeed: 12, art: 'monster_wraith',        starter: false, ultName: 'Soul Harvest',        ultDesc: 'Clears 2 columns + DMG.' },
+  { id: 'banshee',       color: 'purple', name: 'Banshee',            rarity: 'Rare',      skill: 'Wail',              bombType: 'bomb_h', baseAtk: 37, chargeNeed: 13, art: 'monster_banshee',       starter: false, ultName: 'Keening Oblivion',    ultDesc: 'Clears entire middle 3 rows!' },
+  { id: 'cloaker',       color: 'purple', name: 'Cloaker',            rarity: 'Rare',      skill: 'Shadow Wrap',       bombType: 'bomb_c', baseAtk: 35, chargeNeed: 12, art: 'monster_cloaker',       starter: false, ultName: 'Phantasmal Surge',    ultDesc: 'Converts 14 tiles to Purple.' },
+];
+
+const STARTER_IDS = ['cube', 'mimic', 'mindflayer', 'beholder', 'displacer'];
+const BONUS_30_IDS = [
+  'tarrasque', 'ankheg', 'black_pudding', 'basilisk', 'troll', 'otyugh',
+  'ochre_jelly', 'xorn', 'gorgon', 'manticore', 'griffon', 'cockatrice',
+  'intellect_devourer', 'blink_dog', 'flumph', 'frost_giant', 'kraken', 'remorhaz',
+  'balor', 'chimera', 'efreeti', 'pit_fiend', 'hydras', 'nightmare',
+  'death_knight', 'demogorgon', 'vampire', 'wraith', 'banshee', 'cloaker'
+];
+
+function getMonsterById(id) {
+  return ALL_MONSTERS.find((m) => m.id === id) || ALL_MONSTERS[0];
+}
+
+function getActiveParty() {
+  return COLOR_KEYS.map((col) => {
+    const id = save.activeTeam?.[col];
+    const def = getMonsterById(id);
+    if (def && def.color === col && save.unlocked.includes(def.id)) return def;
+    return ALL_MONSTERS.find((m) => m.color === col && save.unlocked.includes(m.id)) || ALL_MONSTERS.find((m) => m.color === col);
+  });
+}
+
+const ENEMY_POOL = [
+  { name: 'Goblin Skirmisher',   art: 'enemy_goblin',   hpMul: 0.9,  tag: 'Minion' },
+  { name: 'Skeleton Warrior',    art: 'enemy_skeleton', hpMul: 1.0,  tag: 'Undead' },
+  { name: 'Owlbear Rampager',    art: 'enemy_owlbear',  hpMul: 1.25, tag: 'Beast' },
+  { name: 'Mind Flayer Arcanist',art: 'monster_mindflayer', hpMul: 1.4, tag: 'Boss' },
+  { name: 'Beholder Tyrant',     art: 'monster_beholder', hpMul: 1.55, tag: 'Boss' },
+  { name: 'Lich King',           art: 'enemy_lich',     hpMul: 1.7,  tag: 'Overlord' },
+  { name: 'Ancient Red Dragon',  art: 'enemy_dragon',   hpMul: 2.0,  tag: 'Mythic' },
+];
+
+function createDefaultSave() {
+  const monsters = {};
+  ALL_MONSTERS.forEach((m) => { monsters[m.id] = { level: 1 }; });
+  return {
+    version: 2,
+    stage: 1,
+    maxStage: 1,
+    gold: 150,
+    blueMeteor: 30,
+    keys: 1,
+    muted: false,
+    unlocked: [...STARTER_IDS],
+    activeTeam: {
+      green:  'cube',
+      yellow: 'mimic',
+      blue:   'mindflayer',
+      red:    'beholder',
+      purple: 'displacer',
+    },
+    monsters,
+    updatedAt: Date.now(),
+  };
+}
+
+let save = loadSave();
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return createDefaultSave();
+    const parsed = JSON.parse(raw);
+    const base = createDefaultSave();
+    const merged = Object.assign(base, parsed);
+    // Clean migration from v1/v2 saves
+    merged.activeTeam = Object.assign(base.activeTeam, parsed.activeTeam || {});
+    merged.monsters = Object.assign(base.monsters, parsed.monsters || {});
+    ALL_MONSTERS.forEach((m) => {
+      if (!merged.monsters[m.id]) merged.monsters[m.id] = { level: 1 };
+    });
+
+    let unlocked = Array.isArray(parsed.unlocked) && parsed.unlocked.length
+      ? [...new Set([...STARTER_IDS, ...parsed.unlocked])]
+      : [...STARTER_IDS];
+
+    // If an older save auto-unlocked the 30 bonus monsters in v2, safely relock
+    // any unequipped bonus monsters so they can be captured in boss fights.
+    if (!parsed.version || parsed.version < 3) {
+      const equippedIds = Object.values(merged.activeTeam || {});
+      unlocked = unlocked.filter((id) => !BONUS_30_IDS.includes(id) || equippedIds.includes(id));
+    }
+
+    merged.unlocked = unlocked;
+    merged.version = 3;
+    return merged;
+  } catch {
+    return createDefaultSave();
+  }
+}
+
+function persistSave() {
+  try {
+    save.updatedAt = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {}
+}
+
+/* =========================================================================
+   3. SYNTHESIZED WEB AUDIO SFX
+   ========================================================================= */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, duration = 0.09, type = 'sine', vol = 0.08) {
+  if (save.muted) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {}
+}
+
+function sfxChain(len) { playTone(280 + len * 45, 0.08, 'triangle', 0.08); }
+function sfxPop() { playTone(520, 0.12, 'sine', 0.09); }
+function sfxBomb() { playTone(95, 0.28, 'sawtooth', 0.14); }
+function sfxWin() {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle', 0.09), i * 90));
+}
+
+/* =========================================================================
+   4. GAME STATE & CORE MECHANICS
+   ========================================================================= */
+let board = []; // 7x7 array of cell objects
+let charge = { green: 0, yellow: 0, blue: 0, red: 0, purple: 0 };
+let ultUsed = { green: false, yellow: false, blue: false, red: false, purple: false };
+let stageMoves = 20;
+let waveIndex = 0;
+let stageWaves = [];
+let enemy = null;
+let enemyCountdown = 3;
+let isBusy = false;
+let captureTarget = null; // Monster def if this is a Capture Encounter
+
+// Drag state
+let isDragging = false;
+let dragPath = []; // [{r, c}]
+let dragColor = null;
+
+function monsterAtk(def) {
+  const lvl = save.monsters[def.id]?.level || 1;
+  return Math.round(def.baseAtk * (1 + (lvl - 1) * 0.24));
+}
+
+function initStage(stageNum, forceCapture = false) {
+  save.stage = stageNum;
+  persistSave();
+  waveIndex = 0;
+  stageMoves = Math.min(28, 18 + Math.floor(stageNum / 2));
+  charge = { green: 0, yellow: 0, blue: 0, red: 0, purple: 0 };
+  ultUsed = { green: false, yellow: false, blue: false, red: false, purple: false };
+  enemyCountdown = 3;
+  captureTarget = null;
+
+  const isCaptureLevel = forceCapture || (stageNum > 0 && stageNum % 10 === 0);
+  const uncaptured = ALL_MONSTERS.filter((m) => !save.unlocked.includes(m.id));
+
+  if (isCaptureLevel && uncaptured.length > 0) {
+    captureTarget = uncaptured[Math.floor(Math.random() * uncaptured.length)];
+    const hp = Math.round(320 + stageNum * 145);
+    stageWaves = [{
+      name: captureTarget.name,
+      art: captureTarget.art,
+      tag: 'CAPTURE',
+      maxHp: hp,
+      hp,
+    }];
+    enemy = { ...stageWaves[0] };
+    stageMoves = 22;
+    showToast(`CAPTURE ENCOUNTER: Defeat ${captureTarget.name}!`);
+  } else {
+    // Normal escalating waves
+    const count = stageNum >= 3 ? 3 : 2;
+    stageWaves = [];
+    for (let i = 0; i < count; i++) {
+      const idx = Math.min(ENEMY_POOL.length - 1, Math.floor((stageNum - 1) * 0.7 + i));
+      const base = ENEMY_POOL[idx];
+      const maxHp = Math.round((260 + stageNum * 155) * base.hpMul * (i === count - 1 ? 1.2 : 0.9));
+      stageWaves.push({ ...base, maxHp, hp: maxHp });
+    }
+    enemy = { ...stageWaves[0] };
+  }
+
+  // Build 7x7 board with a few crates on stage >= 2
+  board = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    const row = [];
+    for (let c = 0; c < GRID_SIZE; c++) {
+      row.push(randomTile());
+    }
+    board.push(row);
+  }
+  if (stageNum >= 2 && !captureTarget) {
+    board[2][2] = { kind: 'crate', hp: 1 };
+    board[2][4] = { kind: 'crate', hp: 1 };
+    if (stageNum >= 4) board[4][3] = { kind: 'crate', hp: 1 };
+  }
+  // Drop one treasure key pickup
+  board[1][Math.floor(Math.random() * GRID_SIZE)] = { kind: 'key' };
+
+  renderAll();
+}
+
+function randomTile() {
+  const color = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+  return { kind: 'color', color, bomb: null };
+}
+
+/* =========================================================================
+   5. RENDERING
+   ========================================================================= */
+function renderAll() {
+  renderHUD();
+  renderParty();
+  renderBoard();
+}
+
+function renderHUD() {
+  document.getElementById('hud-stage').textContent = captureTarget
+    ? `Stage ${save.stage} • CAPTURE!`
+    : `Stage ${save.stage} • Wave ${waveIndex + 1}/${stageWaves.length}`;
+  document.getElementById('hud-gold').textContent = save.gold;
+  document.getElementById('hud-meteor-blue').textContent = save.blueMeteor;
+  document.getElementById('hud-keys').textContent = save.keys;
+  document.getElementById('hud-moves').textContent = stageMoves;
+  document.getElementById('btn-mute').textContent = save.muted ? '🔇' : '🔊';
+
+  // Capture Banner Toggle
+  const capBanner = document.getElementById('capture-banner');
+  const arenaCard = document.getElementById('arena-card');
+  if (captureTarget) {
+    capBanner.classList.remove('hidden');
+    arenaCard.classList.add('capture-frame');
+  } else {
+    capBanner.classList.add('hidden');
+    arenaCard.classList.remove('capture-frame');
+  }
+
+  if (enemy) {
+    document.getElementById('enemy-name').textContent = enemy.name;
+    document.getElementById('enemy-tag').textContent = enemy.tag;
+    document.getElementById('enemy-sprite').innerHTML = SVG_ART[enemy.art] || SVG_ART.enemy_goblin;
+    const pct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
+    document.getElementById('enemy-hp-bar').style.width = `${pct}%`;
+    document.getElementById('enemy-hp-text').textContent = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+    document.getElementById('enemy-intent').innerHTML = `⏳ Drops Crates in <strong class="text-amber-300">${enemyCountdown}</strong> moves`;
+
+    const pips = stageWaves.map((_, i) => {
+      const cls = i < waveIndex ? 'bg-emerald-400' : i === waveIndex ? 'bg-amber-400 ring-2 ring-amber-200' : 'bg-white/20';
+      return `<span class="w-2 h-2 rounded-full ${cls}"></span>`;
+    }).join('');
+    document.getElementById('wave-pips').innerHTML = pips;
+  }
+}
+
+function renderParty() {
+  const wrap = document.getElementById('party-bar');
+  wrap.innerHTML = '';
+  getActiveParty().forEach((m) => {
+    const lvl = save.monsters[m.id]?.level || 1;
+    const atk = monsterAtk(m);
+    const ch = charge[m.color] || 0;
+    const pct = Math.min(100, Math.round((ch / m.chargeNeed) * 100));
+    const ready = ch >= m.chargeNeed;
+    const col = COLORS[m.color].hex;
+    const isUltUsed = !!ultUsed[m.color];
+
+    const card = document.createElement('div');
+    card.className = `gold-frame rounded-xl p-1 flex flex-col items-center relative bg-gradient-to-b from-[#231b38] to-[#120d20] transition-transform cursor-pointer ${ready ? 'party-ready' : ''}`;
+    card.style.setProperty('--c', col);
+    card.title = `${m.name} (Lv ${lvl}) • ${m.skill}\nULT: ${m.ultName} — ${m.ultDesc}`;
+    card.innerHTML = `
+      <button data-ult="${m.color}" class="ult-btn ${isUltUsed ? 'used' : ''}" title="${m.ultName}: ${m.ultDesc}">${isUltUsed ? '✓' : 'ULT'}</button>
+      <span class="absolute -top-1.5 -right-1 text-[9px] font-black px-1 rounded bg-black/90 border border-[#e6b85c]/60 text-[#ffe399]">L${lvl}</span>
+      <div class="w-10 h-10 sm:w-11 sm:h-11">${SVG_ART[m.art]}</div>
+      <div class="w-full h-1.5 rounded-full bg-black/75 overflow-hidden mt-0.5 border border-white/10">
+        <div class="h-full transition-all duration-200" style="width:${pct}%; background:${col}"></div>
+      </div>
+      <div class="text-[9px] font-bold text-gray-200 leading-none mt-0.5">⚔${atk}</div>
+    `;
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ult]')) {
+        if (!isUltUsed && !isBusy) triggerUltimateMove(m);
+        return;
+      }
+      if (ready && !isBusy) {
+        triggerMonsterSkill(m);
+      } else {
+        openPartyModal();
+      }
+    });
+    wrap.appendChild(card);
+  });
+}
+
+function renderBoard(spawnCoords = null) {
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const cell = board[r][c];
+      const div = document.createElement('div');
+      div.className = 'tile-cell';
+      div.dataset.r = r;
+      div.dataset.c = c;
+
+      const isSelected = dragPath.some((p) => p.r === r && p.c === c);
+      if (isSelected) div.classList.add('selected');
+      if (cell && cell.bomb) div.classList.add('bomb-pulse');
+      if (spawnCoords && spawnCoords.has(`${r},${c}`)) div.classList.add('tile-spawn');
+
+      const inner = document.createElement('div');
+      inner.className = 'tile-inner';
+      if (cell) {
+        if (cell.kind === 'crate') {
+          inner.innerHTML = SVG_ART.crate;
+        } else if (cell.kind === 'key') {
+          inner.innerHTML = SVG_ART.key_item;
+        } else if (cell.bomb) {
+          inner.innerHTML = SVG_ART[cell.bomb];
+        } else {
+          inner.innerHTML = SVG_ART['tile_' + cell.color];
+        }
+      }
+      div.appendChild(inner);
+      boardEl.appendChild(div);
+    }
+  }
+  renderDragLine();
+}
+
+function renderDragLine() {
+  const svg = document.getElementById('drag-svg');
+  svg.innerHTML = '';
+  if (dragPath.length < 2) return;
+  const boardRect = document.getElementById('board-wrap').getBoundingClientRect();
+  const points = dragPath.map(({ r, c }) => {
+    const el = document.querySelector(`.tile-cell[data-r="${r}"][data-c="${c}"]`);
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    return `${rect.left - boardRect.left + rect.width / 2},${rect.top - boardRect.top + rect.height / 2}`;
+  }).filter(Boolean).join(' ');
+
+  const col = dragColor ? COLORS[dragColor].hex : '#ffe399';
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  poly.setAttribute('points', points);
+  poly.setAttribute('fill', 'none');
+  poly.setAttribute('stroke', col);
+  poly.setAttribute('stroke-width', '8');
+  poly.setAttribute('stroke-linecap', 'round');
+  poly.setAttribute('stroke-linejoin', 'round');
+  poly.setAttribute('opacity', '0.85');
+  svg.appendChild(poly);
+}
+
+/* =========================================================================
+   6. DRAG-TO-CHAIN INPUT (Touch + Mouse, 8 Directions + Backtrack)
+   ========================================================================= */
+const boardEl = document.getElementById('board');
+
+function getCellFromPoint(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY);
+  if (!el) return null;
+  const cell = el.closest('.tile-cell');
+  if (!cell) return null;
+  return { r: parseInt(cell.dataset.r, 10), c: parseInt(cell.dataset.c, 10) };
+}
+
+function isAdjacent(a, b) {
+  return Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1 && !(a.r === b.r && a.c === b.c);
+}
+
+function updateChainBanner() {
+  const banner = document.getElementById('chain-banner');
+  const txt = document.getElementById('chain-text');
+  if (dragPath.length >= 2 && dragColor) {
+    const m = getActiveParty().find((x) => x.color === dragColor);
+    const mult = 1 + (dragPath.length - 3) * 0.22;
+    const est = Math.round(dragPath.length * monsterAtk(m) * Math.max(0.7, mult));
+    txt.textContent = `Chain ${dragPath.length} • ${COLORS[dragColor].name} • ~${est} DMG`;
+    banner.style.opacity = '1';
+  } else {
+    banner.style.opacity = '0';
+  }
+}
+
+function handleStart(x, y) {
+  if (isBusy) return;
+  ensureAudio();
+  const pos = getCellFromPoint(x, y);
+  if (!pos) return;
+  const cell = board[pos.r][pos.c];
+  if (!cell) return;
+
+  // Tap a bomb directly to detonate it!
+  if (cell.bomb) {
+    detonateBombAt(pos.r, pos.c, cell.bomb);
+    return;
+  }
+  if (cell.kind !== 'color') return;
+
+  isDragging = true;
+  dragColor = cell.color;
+  dragPath = [pos];
+  sfxChain(1);
+  renderBoard();
+  updateChainBanner();
+}
+
+function handleMove(x, y) {
+  if (!isDragging || isBusy) return;
+  const pos = getCellFromPoint(x, y);
+  if (!pos) return;
+  const last = dragPath[dragPath.length - 1];
+  if (pos.r === last.r && pos.c === last.c) return;
+
+  // Backtrack check
+  if (dragPath.length >= 2) {
+    const prev = dragPath[dragPath.length - 2];
+    if (prev.r === pos.r && prev.c === pos.c) {
+      dragPath.pop();
+      renderBoard();
+      updateChainBanner();
+      return;
+    }
+  }
+
+  const cell = board[pos.r][pos.c];
+  if (!cell || cell.kind !== 'color' || cell.color !== dragColor) return;
+  if (dragPath.some((p) => p.r === pos.r && p.c === pos.c)) return;
+  if (!isAdjacent(last, pos)) return;
+
+  dragPath.push(pos);
+  sfxChain(dragPath.length);
+  renderBoard();
+  updateChainBanner();
+}
+
+function handleEnd() {
+  if (!isDragging) return;
+  isDragging = false;
+  document.getElementById('chain-banner').style.opacity = '0';
+
+  if (dragPath.length >= 3) {
+    resolveChain(dragPath.slice(), dragColor);
+  }
+  dragPath = [];
+  dragColor = null;
+  renderBoard();
+}
+
+boardEl.addEventListener('pointerdown', (e) => {
+  boardEl.setPointerCapture?.(e.pointerId);
+  handleStart(e.clientX, e.clientY);
+});
+window.addEventListener('pointermove', (e) => handleMove(e.clientX, e.clientY));
+window.addEventListener('pointerup', handleEnd);
+window.addEventListener('pointercancel', handleEnd);
+
+/* =========================================================================
+   7. CHAIN RESOLUTION, BOMBS, GRAVITY & ENEMY TURNS
+   ========================================================================= */
+function spawnFloatDmg(text, color = '#ffe399') {
+  const sprite = document.getElementById('enemy-sprite');
+  if (!sprite) return;
+  const rect = sprite.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'float-dmg text-xl sm:text-2xl font-fantasy';
+  el.style.left = `${rect.left + rect.width / 2}px`;
+  el.style.top = `${rect.top + rect.height / 2}px`;
+  el.style.color = color;
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 860);
+}
+
+function fireProjectile(color = '#ffe399') {
+  const boardEl = document.getElementById('board-wrap');
+  const sprite = document.getElementById('enemy-sprite');
+  if (!boardEl || !sprite) return;
+  const br = boardEl.getBoundingClientRect();
+  const er = sprite.getBoundingClientRect();
+  const startX = br.left + br.width / 2;
+  const startY = br.top + br.height / 2;
+  const endX = er.left + er.width / 2;
+  const endY = er.top + er.height / 2;
+
+  const dot = document.createElement('div');
+  dot.className = 'projectile';
+  dot.style.left = `${startX - 9}px`;
+  dot.style.top = `${startY - 9}px`;
+  dot.style.background = `radial-gradient(circle, #fff 0%, ${color} 55%, transparent 100%)`;
+  dot.style.boxShadow = `0 0 14px ${color}`;
+  dot.style.setProperty('--dx', `${endX - startX}px`);
+  dot.style.setProperty('--dy', `${endY - startY}px`);
+  document.body.appendChild(dot);
+  setTimeout(() => dot.remove(), 360);
+}
+
+function triggerMonsterSkill(m) {
+  if (isBusy) return;
+  charge[m.color] = 0;
+  let placed = false;
+  for (let tries = 0; tries < 50 && !placed; tries++) {
+    const rr = Math.floor(Math.random() * GRID_SIZE);
+    const cc = Math.floor(Math.random() * GRID_SIZE);
+    if (board[rr][cc]?.kind === 'color' && !board[rr][cc].bomb) {
+      board[rr][cc].bomb = m.bombType;
+      placed = true;
+    }
+  }
+  if (!placed) {
+    board[3][3] = { kind: 'color', color: m.color, bomb: m.bombType };
+  }
+  sfxPop();
+  showToast(`${m.name} dropped a ${m.skill}! Tap it to detonate!`);
+  renderAll();
+}
+
+function detonateBombAt(r, c, bombType) {
+  if (isBusy) return;
+  isBusy = true;
+  sfxBomb();
+  document.getElementById('board-wrap').classList.add('shake');
+  setTimeout(() => document.getElementById('board-wrap').classList.remove('shake'), 280);
+
+  let cleared = 0;
+  let color = 'red';
+  if (bombType === 'bomb_v') {
+    color = 'green';
+    for (let rr = 0; rr < GRID_SIZE; rr++) {
+      if (board[rr][c]) { board[rr][c] = null; cleared++; }
+    }
+  } else if (bombType === 'bomb_h') {
+    color = 'yellow';
+    for (let cc = 0; cc < GRID_SIZE; cc++) {
+      if (board[r][cc]) { board[r][cc] = null; cleared++; }
+    }
+  } else if (bombType === 'bomb_c') {
+    color = 'blue';
+    board[r][c] = null;
+    cleared = 1;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+          board[nr][nc] = { kind: 'color', color: 'blue', bomb: null };
+        }
+      }
+    }
+  } else if (bombType === 'bomb_x') {
+    color = 'red';
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && board[nr][nc]) {
+          board[nr][nc] = null;
+          cleared++;
+        }
+      }
+    }
+  } else if (bombType === 'bomb_d') {
+    color = 'purple';
+    for (let d = -GRID_SIZE; d <= GRID_SIZE; d++) {
+      const r1 = r + d, c1 = c + d;
+      const r2 = r + d, c2 = c - d;
+      if (r1 >= 0 && r1 < GRID_SIZE && c1 >= 0 && c1 < GRID_SIZE && board[r1][c1]) {
+        board[r1][c1] = null; cleared++;
+      }
+      if (r2 >= 0 && r2 < GRID_SIZE && c2 >= 0 && c2 < GRID_SIZE && board[r2][c2]) {
+        board[r2][c2] = null; cleared++;
+      }
+    }
+  }
+
+  const m = getActiveParty().find((x) => x.color === color) || getActiveParty()[0];
+  const dmg = Math.max(monsterAtk(m) * 3, cleared * monsterAtk(m));
+  fireProjectile(COLORS[color].hex);
+  applyEnemyDamage(dmg, COLORS[color].hex);
+
+  setTimeout(() => {
+    applyGravityAndRefill();
+    afterMoveCheck();
+  }, 240);
+}
+
+function showUltBanner(monster, colorHex) {
+  const el = document.createElement('div');
+  el.className = 'ult-banner-pop px-5 py-2.5 rounded-2xl bg-black/90 border-2 text-center shadow-2xl';
+  el.style.borderColor = colorHex;
+  el.style.boxShadow = `0 0 28px ${colorHex}`;
+  el.innerHTML = `
+    <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">✦ ${monster.name} Ultimate ✦</div>
+    <div class="font-fantasy font-black text-lg text-white">${monster.ultName}!</div>
+  `;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1450);
+}
+
+function triggerUltimateMove(m) {
+  if (isBusy || ultUsed[m.color]) return;
+  isBusy = true;
+  ultUsed[m.color] = true;
+  sfxBomb();
+  sfxWin();
+  showUltBanner(m, COLORS[m.color].hex);
+  document.getElementById('board-wrap').classList.add('shake');
+  setTimeout(() => document.getElementById('board-wrap').classList.remove('shake'), 320);
+
+  const atk = monsterAtk(m);
+  let bonusDmg = 0;
+
+  if (m.id === 'mindflayer' || m.id === 'aboleth' || m.id === 'red_dragon' || m.id === 'shadowdemon' || m.id === 'mound' || m.id === 'intellect_devourer' || m.id === 'demogorgon') {
+    // Convert HALF the board (24 tiles) to this monster's color!
+    const allCoords = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        allCoords.push({ r, c });
+      }
+    }
+    allCoords.sort(() => Math.random() - 0.5);
+    allCoords.slice(0, 24).forEach(({ r, c }) => {
+      board[r][c] = { kind: 'color', color: m.color, bomb: null };
+    });
+    if (m.id === 'mound') stageMoves += 2;
+    if (m.id === 'red_dragon') bonusDmg = atk * 6;
+    if (m.id === 'shadowdemon') bonusDmg = atk * 5;
+  } else if (m.id === 'beholder') {
+    // Eye Ray Volley: Blast X + Cross
+    const mid = 3;
+    let count = 0;
+    for (let i = 0; i < GRID_SIZE; i++) {
+      board[mid][i] = null;
+      board[i][mid] = null;
+      board[i][i] = null;
+      board[i][GRID_SIZE - 1 - i] = null;
+      count += 2;
+    }
+    bonusDmg = atk * 7 + count * 12;
+  } else if (m.id === 'cube') {
+    // Acidic Flood: 2 full columns + green spread
+    for (let r = 0; r < GRID_SIZE; r++) {
+      board[r][2] = null;
+      board[r][4] = null;
+      if (board[r][3]?.kind === 'color') board[r][3].color = 'green';
+    }
+    bonusDmg = atk * 5;
+  } else if (m.id === 'mimic' || m.id === 'drider' || m.id === 'hydras') {
+    // Spawn 3 bombs + Gold bonus
+    let spawned = 0;
+    for (let tries = 0; tries < 60 && spawned < 3; tries++) {
+      const rr = Math.floor(Math.random() * GRID_SIZE);
+      const cc = Math.floor(Math.random() * GRID_SIZE);
+      if (board[rr][cc]?.kind === 'color' && !board[rr][cc].bomb) {
+        board[rr][cc] = { kind: 'color', color: m.color, bomb: m.bombType };
+        spawned++;
+      }
+    }
+    if (m.id === 'mimic') save.gold += 50;
+    bonusDmg = atk * 4;
+  } else if (m.id === 'tarrasque') {
+    for (let r = GRID_SIZE - 3; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) board[r][c] = null;
+    }
+    bonusDmg = atk * 8;
+  } else if (m.id === 'ankheg' || m.id === 'wraith') {
+    for (let r = 0; r < GRID_SIZE; r++) { board[r][1] = null; board[r][5] = null; }
+    bonusDmg = atk * 5;
+  } else if (m.id === 'black_pudding' || m.id === 'death_knight' || m.id === 'chimera' || m.id === 'ochre_jelly' || m.id === 'flumph' || m.id === 'cloaker' || m.id === 'cockatrice') {
+    const count = (m.id === 'black_pudding' || m.id === 'death_knight') ? 16 : m.id === 'chimera' ? 15 : (m.id === 'cockatrice' ? 12 : 14);
+    const coords = [];
+    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) coords.push({ r, c });
+    coords.sort(() => Math.random() - 0.5).slice(0, count).forEach(({ r, c }) => {
+      board[r][c] = { kind: 'color', color: m.color, bomb: null };
+    });
+    bonusDmg = atk * 3;
+  } else if (m.id === 'basilisk' || m.id === 'balor') {
+    for (let dr = 1; dr <= 5; dr++) for (let dc = 1; dc <= 5; dc++) if (Math.random() < 0.6) board[dr][dc] = null;
+    bonusDmg = atk * 7;
+  } else if (m.id === 'troll' || m.id === 'blink_dog') {
+    const coords = [];
+    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) coords.push({ r, c });
+    coords.sort(() => Math.random() - 0.5).slice(0, 12).forEach(({ r, c }) => {
+      board[r][c] = m.id === 'troll' ? { kind: 'color', color: 'green', bomb: null } : null;
+    });
+    board[3][3] = { kind: 'color', color: m.color, bomb: m.bombType };
+    bonusDmg = atk * 4;
+  } else if (m.id === 'otyugh' || m.id === 'vampire') {
+    for (let i = 0; i < GRID_SIZE; i++) { board[3][i] = null; board[i][3] = null; }
+    if (m.id === 'vampire') {
+      for (let i = 0; i < 10; i++) {
+        const rr = Math.floor(Math.random() * GRID_SIZE), cc = Math.floor(Math.random() * GRID_SIZE);
+        board[rr][cc] = { kind: 'color', color: 'purple', bomb: null };
+      }
+    }
+    bonusDmg = atk * 5;
+  } else if (m.id === 'xorn' || m.id === 'efreeti') {
+    for (let c = 0; c < GRID_SIZE; c++) { board[2][c] = null; board[4][c] = null; }
+    if (m.id === 'xorn') save.gold += 60;
+    bonusDmg = atk * (m.id === 'efreeti' ? 7 : 5);
+  } else if (m.id === 'gorgon' || m.id === 'remorhaz' || m.id === 'nightmare') {
+    for (let i = 0; i < GRID_SIZE; i++) { board[i][i] = null; board[i][GRID_SIZE - 1 - i] = null; }
+    bonusDmg = atk * 6;
+  } else if (m.id === 'manticore' || m.id === 'pit_fiend') {
+    const coords = [];
+    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) coords.push({ r, c });
+    coords.sort(() => Math.random() - 0.5).slice(0, m.id === 'pit_fiend' ? 14 : 12).forEach(({ r, c }) => { board[r][c] = null; });
+    bonusDmg = atk * 6;
+  } else if (m.id === 'griffon') {
+    for (let r = 0; r < 3; r++) for (let c = 0; c < GRID_SIZE; c++) board[r][c] = null;
+    bonusDmg = atk * 5;
+  } else if (m.id === 'frost_giant') {
+    for (let r = 0; r < GRID_SIZE; r++) { board[r][1] = null; board[r][3] = null; board[r][5] = null; }
+    bonusDmg = atk * 6;
+  } else if (m.id === 'kraken') {
+    for (let i = 0; i < GRID_SIZE; i++) {
+      board[0][i] = null; board[GRID_SIZE - 1][i] = null;
+      board[i][0] = null; board[i][GRID_SIZE - 1] = null;
+    }
+    bonusDmg = atk * 7;
+  } else if (m.id === 'banshee') {
+    for (let r = 2; r <= 4; r++) for (let c = 0; c < GRID_SIZE; c++) board[r][c] = null;
+    bonusDmg = atk * 6;
+  } else {
+    // General high-impact Ultimate burst
+    bonusDmg = atk * 6;
+    for (let dr = 2; dr <= 4; dr++) {
+      for (let dc = 2; dc <= 4; dc++) {
+        board[dr][dc] = null;
+      }
+    }
+  }
+
+  fireProjectile(COLORS[m.color].hex);
+  if (bonusDmg > 0) applyEnemyDamage(bonusDmg, COLORS[m.color].hex);
+
+  setTimeout(() => {
+    applyGravityAndRefill();
+    afterMoveCheck();
+  }, 300);
+}
+
+function resolveChain(path, color) {
+  isBusy = true;
+  const m = getActiveParty().find((x) => x.color === color);
+  const mult = 1 + (path.length - 3) * 0.25;
+  const dmg = Math.round(path.length * monsterAtk(m) * mult);
+  document.getElementById('hud-combo').textContent = `x${mult.toFixed(1)}`;
+
+  // Charge monster skill
+  charge[color] = Math.min(m.chargeNeed, (charge[color] || 0) + path.length);
+
+  // Break adjacent crates & collect keys
+  const adjCrates = new Set();
+  path.forEach(({ r, c }) => {
+    board[r][c] = null;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (Math.abs(dr) + Math.abs(dc) !== 1) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+          const target = board[nr][nc];
+          if (target?.kind === 'crate') adjCrates.add(`${nr},${nc}`);
+          if (target?.kind === 'key') {
+            save.keys += 1;
+            board[nr][nc] = null;
+            showToast('Treasure Key collected! (+1 ⚷)');
+          }
+        }
+      }
+    }
+  });
+  adjCrates.forEach((k) => {
+    const [rr, cc] = k.split(',').map(Number);
+    board[rr][cc] = null;
+  });
+
+  sfxPop();
+  fireProjectile(COLORS[color].hex);
+  if (path.length >= 6) {
+    document.getElementById('board-wrap').classList.add('shake');
+    setTimeout(() => document.getElementById('board-wrap').classList.remove('shake'), 280);
+  }
+  applyEnemyDamage(dmg, COLORS[color].hex);
+  stageMoves = Math.max(0, stageMoves - 1);
+
+  setTimeout(() => {
+    applyGravityAndRefill();
+    afterMoveCheck();
+  }, 200);
+}
+
+function applyEnemyDamage(dmg, color) {
+  enemy.hp -= dmg;
+  const sprite = document.getElementById('enemy-sprite');
+  sprite.classList.remove('enemy-hit');
+  void sprite.offsetWidth;
+  sprite.classList.add('enemy-hit');
+  spawnFloatDmg(`-${dmg}`, color);
+}
+
+function applyGravityAndRefill() {
+  const spawnCoords = new Set();
+  for (let c = 0; c < GRID_SIZE; c++) {
+    let write = GRID_SIZE - 1;
+    for (let r = GRID_SIZE - 1; r >= 0; r--) {
+      if (board[r][c] !== null) {
+        board[write][c] = board[r][c];
+        if (write !== r) board[r][c] = null;
+        write--;
+      }
+    }
+    for (let r = write; r >= 0; r--) {
+      board[r][c] = randomTile();
+      spawnCoords.add(`${r},${c}`);
+    }
+  }
+  renderBoard(spawnCoords);
+}
+
+function afterMoveCheck() {
+  if (enemy.hp <= 0) {
+    // Wave defeated!
+    if (waveIndex < stageWaves.length - 1) {
+      waveIndex++;
+      enemy = { ...stageWaves[waveIndex] };
+      enemyCountdown = 3;
+      showToast(`Wave ${waveIndex + 1}: ${enemy.name} approaches!`);
+      isBusy = false;
+      renderAll();
+      return;
+    } else {
+      // Stage Cleared!
+      sfxWin();
+      const goldGain = 75 + save.stage * 35;
+      const meteorGain = 12 + save.stage * 6;
+      save.gold += goldGain;
+      save.blueMeteor += meteorGain;
+      save.maxStage = Math.max(save.maxStage, save.stage + 1);
+
+      let capturedMonster = null;
+      if (captureTarget) {
+        if (!save.unlocked.includes(captureTarget.id)) {
+          save.unlocked.push(captureTarget.id);
+          capturedMonster = captureTarget;
+        }
+        captureTarget = null;
+      }
+
+      persistSave();
+      isBusy = false;
+      renderAll();
+      if (capturedMonster) {
+        openCaptureSuccessModal(capturedMonster, goldGain, meteorGain);
+      } else {
+        openVictoryModal(goldGain, meteorGain);
+      }
+      return;
+    }
+  }
+
+  // Enemy drops crate every 3 moves
+  enemyCountdown--;
+  if (enemyCountdown <= 0) {
+    enemyCountdown = 3;
+    const rr = 1 + Math.floor(Math.random() * (GRID_SIZE - 2));
+    const cc = Math.floor(Math.random() * GRID_SIZE);
+    if (board[rr][cc]?.kind === 'color' && !board[rr][cc].bomb) {
+      board[rr][cc] = { kind: 'crate', hp: 1 };
+      showToast(`${enemy.name} dropped a Dungeon Crate!`);
+    }
+  }
+
+  if (stageMoves <= 0) {
+    isBusy = false;
+    renderAll();
+    openDefeatModal();
+    return;
+  }
+
+  isBusy = false;
+  renderAll();
+}
+
+/* =========================================================================
+   8. MODALS (Party Upgrades, Map, Victory, Save Export/Import)
+   ========================================================================= */
+const modalOverlay = document.getElementById('modal-overlay');
+const modalTitle = document.getElementById('modal-title');
+const modalBody = document.getElementById('modal-body');
+
+function openModal(title, html) {
+  modalTitle.textContent = title;
+  modalBody.innerHTML = html;
+  modalOverlay.classList.remove('hidden');
+  modalOverlay.classList.add('flex');
+}
+function closeModal() {
+  modalOverlay.classList.add('hidden');
+  modalOverlay.classList.remove('flex');
+}
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+
+function openPartyModal() {
+  const active = getActiveParty();
+  const activeHtml = `
+    <div class="mb-3">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1.5">Active Team (5 Elemental Slots)</div>
+      <div class="grid grid-cols-5 gap-1.5">
+        ${active.map((m) => `
+          <div class="rounded-xl p-1.5 bg-black/50 border text-center" style="border-color:${COLORS[m.color].hex}">
+            <div class="w-10 h-10 mx-auto">${SVG_ART[m.art]}</div>
+            <div class="text-[8.5px] font-bold text-white truncate mt-0.5">${m.name}</div>
+            <div class="text-[8px] font-bold" style="color:${COLORS[m.color].hex}">L${save.monsters[m.id].level}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const unlockedRows = ALL_MONSTERS.filter((m) => save.unlocked.includes(m.id)).map((m) => {
+    const lvl = save.monsters[m.id]?.level || 1;
+    const atk = monsterAtk(m);
+    const goldCost = 40 * lvl;
+    const meteorCost = 8 * lvl;
+    const canAfford = save.gold >= goldCost && save.blueMeteor >= meteorCost;
+    const isEquipped = save.activeTeam[m.color] === m.id;
+    return `
+      <div class="flex items-center gap-2.5 p-2 rounded-xl bg-black/35 border mb-2" style="border-color:${isEquipped ? COLORS[m.color].hex : 'rgba(230,184,92,0.22)'}">
+        <div class="w-12 h-12 shrink-0">${SVG_ART[m.art]}</div>
+        <div class="flex-1 min-w-0">
+          <div class="font-fantasy font-bold text-xs text-[#ffe399] truncate">${m.name} <span class="text-purple-300">Lv.${lvl}</span></div>
+          <div class="text-[9.5px] text-gray-300">Bomb: ${m.skill}</div>
+          <div class="text-[9.5px] text-amber-200 truncate">ULT: ${m.ultName} — ${m.ultDesc}</div>
+          <div class="text-[9.5px] font-bold text-emerald-300">⚔ ${atk} DMG</div>
+        </div>
+        <div class="flex flex-col gap-1 shrink-0">
+          ${isEquipped
+            ? `<span class="px-2 py-1 rounded text-[9px] font-black text-center bg-emerald-900/70 border border-emerald-400/50 text-emerald-200">EQUIPPED</span>`
+            : `<button data-equip="${m.id}" class="px-2 py-1 rounded text-[9px] font-black bg-purple-700 hover:bg-purple-600 text-white">EQUIP</button>`
+          }
+          <button data-up="${m.id}" class="gold-btn px-2 py-1 rounded-lg text-[9px] font-black" ${canAfford ? '' : 'disabled'}>
+            UP ●${goldCost} ◆${meteorCost}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  openModal('Party & Team Swap', `${activeHtml}<div class="text-[10px] font-bold uppercase tracking-wider text-purple-200 mb-1.5">Your Unlocked Roster (${save.unlocked.length}/${ALL_MONSTERS.length})</div>${unlockedRows}`);
+
+  modalBody.querySelectorAll('[data-equip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = getMonsterById(btn.dataset.equip);
+      save.activeTeam[m.color] = m.id;
+      persistSave();
+      sfxPop();
+      renderAll();
+      openPartyModal();
+    });
+  });
+
+  modalBody.querySelectorAll('[data-up]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.up;
+      const lvl = save.monsters[id].level;
+      const goldCost = 40 * lvl;
+      const meteorCost = 8 * lvl;
+      if (save.gold >= goldCost && save.blueMeteor >= meteorCost) {
+        save.gold -= goldCost;
+        save.blueMeteor -= meteorCost;
+        save.monsters[id].level = lvl + 1;
+        persistSave();
+        sfxPop();
+        renderAll();
+        openPartyModal();
+      }
+    });
+  });
+}
+
+function openDexModal() {
+  const capturedCount = save.unlocked.length;
+  const totalCount = ALL_MONSTERS.length;
+  const pct = Math.round((capturedCount / totalCount) * 100);
+
+  const cards = ALL_MONSTERS.map((m) => {
+    const owned = save.unlocked.includes(m.id);
+    return `
+      <button data-dex="${m.id}" class="p-2 rounded-xl border text-center flex flex-col items-center justify-between bg-black/40 transition hover:bg-purple-900/35" style="border-color:${owned ? COLORS[m.color].hex : 'rgba(255,255,255,0.12)'}">
+        <div class="w-12 h-12 ${owned ? '' : 'dex-silhouette'}">${SVG_ART[m.art]}</div>
+        <div class="text-[9.5px] font-fantasy font-bold mt-1 leading-tight ${owned ? 'text-[#ffe399]' : 'text-gray-400'}">${owned ? m.name : '???'}</div>
+        <div class="text-[8.5px] font-bold mt-0.5 px-1.5 py-0.5 rounded ${owned ? 'bg-black/60 text-emerald-300' : 'bg-purple-950/80 text-purple-300'}">
+          ${owned ? `Lv.${save.monsters[m.id].level}` : 'Lvl 10/20/30'}
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  openModal('Monster Dex (Bestiary)', `
+    <div class="mb-3">
+      <div class="flex justify-between text-xs font-bold text-amber-200 mb-1">
+        <span>Monsters Captured</span>
+        <span>${capturedCount} / ${totalCount} (${pct}%)</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-black/70 overflow-hidden border border-white/15">
+        <div class="h-full bg-gradient-to-r from-purple-500 via-amber-400 to-emerald-400" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-2">${cards}</div>
+  `);
+
+  modalBody.querySelectorAll('[data-dex]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = getMonsterById(btn.dataset.dex);
+      if (!save.unlocked.includes(m.id)) {
+        showToast('Capture this monster on a Stage 10, 20, 30... encounter!');
+        return;
+      }
+      openModal(m.name, `
+        <div class="text-center space-y-2.5">
+          <div class="w-24 h-24 mx-auto">${SVG_ART[m.art]}</div>
+          <div class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase" style="background:${COLORS[m.color].dark}; color:${COLORS[m.color].light}">${COLORS[m.color].name} Element • Lv.${save.monsters[m.id].level}</div>
+          <div class="text-xs text-gray-200 bg-black/40 p-2.5 rounded-xl border border-white/10 text-left space-y-1">
+            <div><strong class="text-emerald-300">Attack:</strong> ${monsterAtk(m)} DMG</div>
+            <div><strong class="text-amber-300">Bomb Skill:</strong> ${m.skill}</div>
+            <div><strong class="text-purple-300">Ultimate (${m.ultName}):</strong> ${m.ultDesc}</div>
+          </div>
+          <button id="btn-back-dex" class="gold-btn w-full py-2 rounded-xl font-bold text-xs">← Back to Monster Dex</button>
+        </div>
+      `);
+      document.getElementById('btn-back-dex').addEventListener('click', openDexModal);
+    });
+  });
+}
+
+function openCaptureSuccessModal(m, goldGain, meteorGain) {
+  openModal('MONSTER CAPTURED!', `
+    <div class="text-center space-y-3">
+      <div class="w-24 h-24 mx-auto enemy-idle">${SVG_ART[m.art]}</div>
+      <div class="font-fantasy font-black text-lg text-[#ffe399]">${m.name} Joined Your Party!</div>
+      <div class="text-xs text-purple-200">Added to your <strong>Party Menu</strong> & <strong>Monster Dex</strong>!</div>
+      <div class="text-[11px] bg-black/45 p-2 rounded-xl border border-amber-400/40 text-amber-200">
+        <strong>Ultimate:</strong> ${m.ultName} — ${m.ultDesc}
+      </div>
+      <div class="flex justify-center gap-2 text-xs font-bold">
+        <span class="px-2.5 py-1 rounded-lg bg-black/50 text-yellow-300">+${goldGain} Gold</span>
+        <span class="px-2.5 py-1 rounded-lg bg-black/50 text-cyan-300">+${meteorGain} Meteormites</span>
+      </div>
+      <button id="btn-next-cap" class="gold-btn w-full py-2.5 rounded-xl font-fantasy font-black text-sm">Continue to Stage ${save.stage + 1} →</button>
+    </div>
+  `);
+  document.getElementById('btn-next-cap').addEventListener('click', () => {
+    closeModal();
+    initStage(save.stage + 1);
+  });
+}
+
+function openMapModal() {
+  let btns = '';
+  const total = Math.max(10, save.maxStage + 2);
+  for (let i = 1; i <= total; i++) {
+    const unlocked = i <= save.maxStage;
+    const current = i === save.stage;
+    const isCap = i % 10 === 0;
+    btns += `
+      <button data-stage="${i}" class="p-2.5 rounded-xl font-fantasy font-bold text-xs border ${current ? 'bg-amber-500/25 border-amber-300 text-amber-200' : unlocked ? 'bg-black/40 border-[#e6b85c]/35 text-white hover:bg-purple-900/40' : 'bg-black/25 border-white/10 text-gray-500'}" ${unlocked ? '' : 'disabled'}>
+        Stage ${i} ${isCap ? '✦' : i % 3 === 0 ? '👑' : ''}
+      </button>
+    `;
+  }
+  const hasUncaptured = ALL_MONSTERS.some((m) => !save.unlocked.includes(m.id));
+  openModal('Dungeon Map', `
+    <div class="grid grid-cols-3 gap-2 mb-3">${btns}</div>
+    ${hasUncaptured ? `<button id="btn-test-capture" class="w-full py-2.5 rounded-xl font-fantasy font-black text-xs bg-gradient-to-r from-purple-700 via-amber-500 to-purple-700 text-white border border-yellow-200 shadow-lg">✦ Test Capture Encounter Now ✦</button>` : ''}
+  `);
+  modalBody.querySelectorAll('[data-stage]').forEach((b) => {
+    b.addEventListener('click', () => {
+      closeModal();
+      initStage(parseInt(b.dataset.stage, 10));
+    });
+  });
+  const testCapBtn = document.getElementById('btn-test-capture');
+  if (testCapBtn) {
+    testCapBtn.addEventListener('click', () => {
+      closeModal();
+      initStage(save.stage, true);
+    });
+  }
+}
+
+function openVictoryModal(goldGain, meteorGain) {
+  openModal('Victory! Stage Cleared', `
+    <div class="text-center space-y-3">
+      <div class="text-4xl">🏆</div>
+      <div class="font-fantasy font-black text-lg text-[#ffe399]">Stage ${save.stage} Conquered!</div>
+      <div class="flex justify-center gap-3 text-xs font-bold">
+        <span class="px-3 py-1.5 rounded-lg bg-black/50 border border-yellow-500/40 text-yellow-300">+${goldGain} Gold</span>
+        <span class="px-3 py-1.5 rounded-lg bg-black/50 border border-cyan-400/40 text-cyan-300">+${meteorGain} Meteormites</span>
+      </div>
+      <button id="btn-next-stage" class="gold-btn w-full py-2.5 rounded-xl font-fantasy font-black text-sm mt-2">Enter Stage ${save.stage + 1} →</button>
+    </div>
+  `);
+  document.getElementById('btn-next-stage').addEventListener('click', () => {
+    closeModal();
+    initStage(save.stage + 1);
+  });
+}
+
+function openDefeatModal() {
+  openModal('Out of Moves!', `
+    <div class="text-center space-y-3">
+      <div class="text-4xl">💀</div>
+      <div class="text-sm text-purple-200">The dungeon monsters held the line. Upgrade your party or retry!</div>
+      <button id="btn-retry-stage" class="gold-btn w-full py-2.5 rounded-xl font-fantasy font-black text-sm">Retry Stage ${save.stage}</button>
+    </div>
+  `);
+  document.getElementById('btn-retry-stage').addEventListener('click', () => {
+    closeModal();
+    initStage(save.stage);
+  });
+}
+
+function openSaveModal() {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(save))));
+  openModal('Bulletproof Save & Backup', `
+    <div class="space-y-3 text-xs">
+      <p class="text-purple-200">Your progress auto-saves locally after every move. Copy this Save Code anytime as a permanent backup!</p>
+      <textarea id="save-export-box" rows="4" class="w-full rounded-lg bg-black/60 border border-[#e6b85c]/40 p-2 font-mono text-[10px] text-amber-200" readonly>${code}</textarea>
+      <button id="btn-copy-save" class="gold-btn w-full py-2 rounded-lg font-bold">Copy Save Code</button>
+      <hr class="border-white/10"/>
+      <p class="text-purple-200">Restore a backup by pasting a Save Code below:</p>
+      <textarea id="save-import-box" rows="3" placeholder="Paste Save Code here..." class="w-full rounded-lg bg-black/60 border border-white/20 p-2 font-mono text-[10px] text-white"></textarea>
+      <button id="btn-import-save" class="w-full py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold">Restore Save Code</button>
+      <hr class="border-white/10"/>
+      <p class="text-purple-200">Want to catch all 45 monsters from scratch? Reset your roster to the 5 starters while keeping your stage, gold, and upgrades:</p>
+      <button id="btn-reset-roster" class="w-full py-2 rounded-lg bg-purple-800 hover:bg-purple-700 text-white font-bold border border-purple-400/40">Reset Roster to 5 Starters</button>
+    </div>
+  `);
+  document.getElementById('btn-copy-save').addEventListener('click', () => {
+    const box = document.getElementById('save-export-box');
+    box.select();
+    try { document.execCommand('copy'); } catch {}
+    showToast('Save Code copied to clipboard!');
+  });
+  document.getElementById('btn-import-save').addEventListener('click', () => {
+    try {
+      const raw = document.getElementById('save-import-box').value.trim();
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      if (parsed && parsed.monsters) {
+        save = Object.assign(createDefaultSave(), parsed);
+        persistSave();
+        closeModal();
+        initStage(save.stage);
+        showToast('Save restored successfully!');
+      }
+    } catch {
+      showToast('Invalid Save Code. Please check and try again.');
+    }
+  });
+  document.getElementById('btn-reset-roster').addEventListener('click', () => {
+    save.unlocked = [...STARTER_IDS];
+    save.activeTeam = {
+      green:  'cube',
+      yellow: 'mimic',
+      blue:   'mindflayer',
+      red:    'beholder',
+      purple: 'displacer',
+    };
+    save.version = 3;
+    persistSave();
+    renderAll();
+    closeModal();
+    showToast('Roster reset to the 5 starter monsters!');
+  });
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
+
+/* =========================================================================
+   9. EVENT BINDINGS & BOOT
+   ========================================================================= */
+document.getElementById('btn-party').addEventListener('click', openPartyModal);
+document.getElementById('btn-dex').addEventListener('click', openDexModal);
+document.getElementById('btn-map').addEventListener('click', openMapModal);
+document.getElementById('btn-save-quick').addEventListener('click', openSaveModal);
+document.getElementById('btn-menu').addEventListener('click', openSaveModal);
+document.getElementById('btn-mute').addEventListener('click', () => {
+  save.muted = !save.muted;
+  persistSave();
+  renderHUD();
+});
+
+window.onload = function () {
+  initStage(save.stage || 1);
+};
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
