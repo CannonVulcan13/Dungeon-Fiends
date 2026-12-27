@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dungeon-fiends-v1';
+const CACHE_NAME = 'dungeon-fiends-v2';
 const ASSETS = [
   './',
   './index.html',
